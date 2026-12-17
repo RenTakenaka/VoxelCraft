@@ -1,85 +1,131 @@
-import { WORLD_X, WORLD_Y, WORLD_Z, LIGHT_MAX } from '../core/constants.js';
-import { BLOCK, isLightEmitter, lightPassesThrough } from '../blocks/registry.js';
-import { vIndex, inBounds, getBlock } from './world.js';
+// v7.7: Unified multi-chunk BFS lighting (eliminates cross-chunk seams & ghost light)
+import { CHUNK_SIZE, WORLD_Y, LIGHT_MAX, cKey, chunkCoord, localCoord, localIdx } from '../core/constants.js';
+import { BLOCK, isLightEmitter, lightPassesThrough } from '../blocks/definitions.js';
 
-export const skyLightMap = new Uint8Array(WORLD_X * WORLD_Y * WORLD_Z);
-export const blockLightMap = new Uint8Array(WORLD_X * WORLD_Y * WORLD_Z);
-export const torchPositions = [];
-
-export function getSkyLight(x, y, z) {
-  if (y >= WORLD_Y || !inBounds(x, y, z)) return LIGHT_MAX;
-  return skyLightMap[vIndex(x, y, z)];
-}
-
-export function getBlockLight(x, y, z) {
-  if (!inBounds(x, y, z)) return 0;
-  return blockLightMap[vIndex(x, y, z)];
-}
-
-export function recomputeAllLighting() {
-  skyLightMap.fill(0);
-  blockLightMap.fill(0);
-  torchPositions.length = 0;
+export function recomputeLightingForChunks(chunks, chunkMap) {
+  if (!chunks || chunks.length === 0) return;
+  const active = new Map();
+  for (const ch of chunks) {
+    if (!ch) continue;
+    const k = cKey(ch.cx, ch.cz);
+    if (active.has(k)) continue;
+    active.set(k, ch);
+    ch.skyLight.fill(0);
+    ch.blockLight.fill(0);
+    ch.torches.length = 0;
+  }
 
   const skyQ = [];
-  const blockQ = [];
+  const blkQ = [];
 
-  for (let x = 0; x < WORLD_X; x++) {
-    for (let z = 0; z < WORLD_Z; z++) {
-      let level = LIGHT_MAX;
-      for (let y = WORLD_Y - 1; y >= 0; y--) {
-        const id = getBlock(x, y, z);
-        if (id === BLOCK.AIR || id === BLOCK.GLASS || id === BLOCK.TORCH) {
-          skyLightMap[vIndex(x, y, z)] = level;
-          if (level > 1) skyQ.push(x, y, z, level);
-          if (id === BLOCK.TORCH) {
-            blockLightMap[vIndex(x, y, z)] = LIGHT_MAX;
-            blockQ.push(x, y, z, LIGHT_MAX);
-            torchPositions.push({ x, y, z });
-          }
-        } else if (id === BLOCK.LEAVES || id === BLOCK.WATER) {
-          level = Math.max(0, level - 2);
-          skyLightMap[vIndex(x, y, z)] = level;
-          if (level > 1) skyQ.push(x, y, z, level);
-        } else {
-          if (isLightEmitter(id)) {
-            blockLightMap[vIndex(x, y, z)] = LIGHT_MAX;
-            blockQ.push(x, y, z, LIGHT_MAX);
-          }
-          for (let yy = y - 1; yy >= 0; yy--) {
-            const id2 = getBlock(x, yy, z);
-            if (isLightEmitter(id2)) {
-              blockLightMap[vIndex(x, yy, z)] = LIGHT_MAX;
-              blockQ.push(x, yy, z, LIGHT_MAX);
-              if (id2 === BLOCK.TORCH) torchPositions.push({ x, y: yy, z });
+  for (const ch of active.values()) {
+    const { voxels, skyLight, blockLight, torches, cx, cz } = ch;
+    const x0 = cx * CHUNK_SIZE;
+    const z0 = cz * CHUNK_SIZE;
+    for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+      const wx = x0 + lx;
+      for (let lz = 0; lz < CHUNK_SIZE; lz++) {
+        const wz = z0 + lz;
+        let lvl = LIGHT_MAX;
+        for (let y = WORLD_Y - 1; y >= 0; y--) {
+          const idx = localIdx(lx, y, lz);
+          const id = voxels[idx];
+          if (id === BLOCK.AIR || id === BLOCK.GLASS || id === BLOCK.TORCH) {
+            skyLight[idx] = lvl;
+            if (lvl > 1) skyQ.push(wx, y, wz, lvl);
+            if (id === BLOCK.TORCH) {
+              blockLight[idx] = LIGHT_MAX;
+              blkQ.push(wx, y, wz, LIGHT_MAX);
+              torches.push({ x: wx, y, z: wz });
             }
+          } else if (id === BLOCK.LEAVES || id === BLOCK.WATER) {
+            lvl = Math.max(0, lvl - 2);
+            skyLight[idx] = lvl;
+            if (lvl > 1) skyQ.push(wx, y, wz, lvl);
+          } else {
+            if (isLightEmitter(id)) {
+              blockLight[idx] = LIGHT_MAX;
+              blkQ.push(wx, y, wz, LIGHT_MAX);
+            }
+            for (let yy = y - 1; yy >= 0; yy--) {
+              const i2 = localIdx(lx, yy, lz);
+              const id2 = voxels[i2];
+              if (isLightEmitter(id2)) {
+                blockLight[i2] = LIGHT_MAX;
+                blkQ.push(wx, yy, wz, LIGHT_MAX);
+                if (id2 === BLOCK.TORCH) torches.push({ x: wx, y: yy, z: wz });
+              }
+            }
+            break;
           }
-          break;
         }
       }
     }
   }
 
-  const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+  // Seed incoming light strictly from loaded chunks OUTSIDE the active recompute set
+  // so stale border values can never reflect back as ghost light.
+  for (const ch of active.values()) {
+    const { voxels, skyLight, blockLight, cx, cz } = ch;
+    const x0 = cx * CHUNK_SIZE;
+    const z0 = cz * CHUNK_SIZE;
+    const seedOuterEdge = (ncx, ncz, getEdge) => {
+      const nk = cKey(ncx, ncz);
+      if (active.has(nk)) return;
+      const nc = chunkMap.get(nk);
+      if (!nc) return;
+      for (let y = 0; y < WORLD_Y; y++) {
+        for (let t = 0; t < CHUNK_SIZE; t++) {
+          const { lx, lz, nlx, nlz } = getEdge(t);
+          const idx = localIdx(lx, y, lz);
+          if (!lightPassesThrough(voxels[idx])) continue;
+          const nIdx = localIdx(nlx, y, nlz);
+          const nSky = nc.skyLight[nIdx] - 1;
+          if (nSky > skyLight[idx]) {
+            skyLight[idx] = nSky;
+            if (nSky > 1) skyQ.push(x0 + lx, y, z0 + lz, nSky);
+          }
+          const nBlk = nc.blockLight[nIdx] - 1;
+          if (nBlk > blockLight[idx]) {
+            blockLight[idx] = nBlk;
+            if (nBlk > 1) blkQ.push(x0 + lx, y, z0 + lz, nBlk);
+          }
+        }
+      }
+    };
+    seedOuterEdge(cx - 1, cz, (t) => ({ lx: 0, lz: t, nlx: CHUNK_SIZE - 1, nlz: t }));
+    seedOuterEdge(cx + 1, cz, (t) => ({ lx: CHUNK_SIZE - 1, lz: t, nlx: 0, nlz: t }));
+    seedOuterEdge(cx, cz - 1, (t) => ({ lx: t, lz: 0, nlx: t, nlz: CHUNK_SIZE - 1 }));
+    seedOuterEdge(cx, cz + 1, (t) => ({ lx: t, lz: CHUNK_SIZE - 1, nlx: t, nlz: 0 }));
+  }
 
-  const propagate = (queue, map) => {
-    let head = 0;
-    while (head < queue.length) {
-      const x = queue[head++], y = queue[head++], z = queue[head++], lvl = queue[head++];
-      const nextLvl = lvl - 1;
-      if (nextLvl <= 0) continue;
+  // Single unified BFS across all active chunks so light propagates symmetrically across seams
+  const dirs = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  const flood = (q, isSky) => {
+    let h = 0;
+    while (h < q.length) {
+      const x = q[h++], y = q[h++], z = q[h++], l = q[h++];
+      const nl = l - 1;
+      if (nl <= 0) continue;
       for (let d = 0; d < 6; d++) {
         const nx = x + dirs[d][0], ny = y + dirs[d][1], nz = z + dirs[d][2];
-        if (!inBounds(nx, ny, nz) || !lightPassesThrough(getBlock(nx, ny, nz))) continue;
-        const idx = vIndex(nx, ny, nz);
-        if (map[idx] < nextLvl) {
-          map[idx] = nextLvl;
-          if (nextLvl > 1) queue.push(nx, ny, nz, nextLvl);
-        }
+        if (ny < 0 || ny >= WORLD_Y) continue;
+        const tc = active.get(cKey(chunkCoord(nx), chunkCoord(nz)));
+        if (!tc) continue;
+        const ni = localIdx(localCoord(nx), ny, localCoord(nz));
+        if (!lightPassesThrough(tc.voxels[ni])) continue;
+        const map = isSky ? tc.skyLight : tc.blockLight;
+        if (map[ni] >= nl) continue;
+        map[ni] = nl;
+        if (nl > 1) q.push(nx, ny, nz, nl);
       }
     }
   };
 
-  propagate(skyQ, skyLightMap);
-  propagate(blockQ, blockLightMap);
+  flood(skyQ, true);
+  flood(blkQ, false);
+}
+
+export function computeChunkLighting(chunk, chunkMap) {
+  recomputeLightingForChunks([chunk], chunkMap);
 }

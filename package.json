@@ -1,7 +1,7 @@
 {
   "name": "voxelcraft",
-  "version": "1.0.0",
-  "description": "Modular Minecraft-inspired 3D voxel sandbox built with Three.js ES modules",
+  "version": "7.14.0",
+  "description": "Infinite 3D voxel sandbox built with Three.js r128 — 3-tier LOD, 4x4 region batching, Web Workers, unified cross-chunk BFS lighting, and AO-aware greedy meshing",
   "type": "module",
   "scripts": {
     "dev": "npx serve .",
@@ -13,6 +13,9 @@
     "threejs",
     "webgl",
     "sandbox",
+    "greedy-meshing",
+    "web-workers",
+    "lod",
     "game"
   ],
   "license": "MIT"

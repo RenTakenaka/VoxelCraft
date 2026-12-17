@@ -1,12 +1,11 @@
-export const WORLD_X = 64;
-export const WORLD_Y = 32;
-export const WORLD_Z = 64;
+// v7.14: Infinite chunk constants, packed integer keys, and bitwise indexing
+export const WORLD_Y = 48;
+export const SEA_LEVEL = 16;
 export const CHUNK_SIZE = 16;
-export const CHUNKS_X = WORLD_X / CHUNK_SIZE;
-export const CHUNKS_Z = WORLD_Z / CHUNK_SIZE;
-export const WATER_LEVEL = 8;
+export const CLOUD_HEIGHT = WORLD_Y + 34;
 export const LIGHT_MAX = 10;
 export const WATER_MAX_SPREAD = 4;
+export const LOD_REGION_SIZE = 4;
 
 export const TILE_PX = 16;
 export const ATLAS_COLS = 16;
@@ -25,3 +24,10 @@ export const TIME_PRESETS = [
   { label: 'Night', t: 0.75, icon: '🌙' },
   { label: 'Dawn', t: 0.02, icon: '🌅' },
 ];
+
+// Packed numeric chunk key & bitwise math avoid string allocations in tight loops
+export const cKey = (cx, cz) => ((cx + 32768) * 65536) + (cz + 32768);
+export const lodRegionKey = (cx, cz) => cKey(cx >> 2, cz >> 2);
+export const localIdx = (lx, y, lz) => lx + ((lz + (y << 4)) << 4);
+export const chunkCoord = (v) => v >> 4;
+export const localCoord = (v) => v & 15;

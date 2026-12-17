@@ -317,6 +317,7 @@
       <span class="stat"><span class="stat-label">LIGHT</span> <span id="light-label">10/10</span></span>
       <span class="stat"><span class="stat-label">MODE</span> <span id="mode-label">Walk</span></span>
       <span class="stat hide-sm"><span class="stat-label">LOD</span> <span id="lod-label">0/0/0</span></span>
+      <span class="stat hide-sm"><span class="stat-label">FPS</span> <span id="perf-label">--</span></span>
     </div>
     <div class="hud-actions">
       <div class="rd-slider-wrap hide-sm" title="Render Distance (5–32 chunks)"><span id="hud-rd-val">CH: 12</span><input id="hud-rd-slider" type="range" min="5" max="32" step="1" value="12" /></div>
@@ -359,7 +360,7 @@
   <div id="menu-overlay" class="overlay">
     <div class="panel">
       <div class="game-title">VOXEL<span>CRAFT</span></div>
-      <div class="game-subtitle" id="menu-subtitle">v7 — Infinite 1.12.1-style terrain engine with 3-tier LOD streaming (Plains, Forest, Desert, Mountains, Snow &amp; Oceans).</div>
+      <div class="game-subtitle" id="menu-subtitle">v7.14 — Max FPS: Fast opaque greedy-merged leaves (no DoubleSide/discard) + early-out fog shader (Plains, Forest, Desert, Mountains, Snow &amp; Oceans).</div>
       <button id="btn-play" class="btn-primary">PLAY WORLD</button>
       <div class="btn-row">
         <button id="btn-new-world" class="btn-secondary">New World</button>
@@ -469,7 +470,7 @@
         [BLOCK.STONE]:       { name: 'Stone', solid: true, transparent: false, tiles: { all: TILE.STONE }, color: 0x808080 },
         [BLOCK.SAND]:        { name: 'Sand', solid: true, transparent: false, tiles: { all: TILE.SAND }, color: 0xdfd39c },
         [BLOCK.LOG]:         { name: 'Oak Log', solid: true, transparent: false, tiles: { top: TILE.LOG_TOP, bottom: TILE.LOG_TOP, side: TILE.LOG_SIDE }, color: 0x6b4f35 },
-        [BLOCK.LEAVES]:      { name: 'Oak Leaves', solid: true, transparent: true, cutout: true, tiles: { all: TILE.LEAVES }, color: 0x3b7a2a },
+        [BLOCK.LEAVES]:      { name: 'Oak Leaves', solid: true, transparent: false, cutout: false, tiles: { all: TILE.LEAVES }, color: 0x3b7a2a },
         [BLOCK.WATER]:       { name: 'Water', solid: false, transparent: true, fluid: true, tiles: { all: TILE.WATER }, color: 0x2e7de1 },
         [BLOCK.COBBLESTONE]: { name: 'Cobblestone', solid: true, transparent: false, tiles: { all: TILE.COBBLESTONE }, color: 0x6d6d6d },
         [BLOCK.PLANKS]:      { name: 'Oak Planks', solid: true, transparent: false, tiles: { all: TILE.PLANKS }, color: 0xb0844e },
@@ -663,7 +664,7 @@
       fillTile(TILE.SAND, (x, y) => { const n = hash2(x, y, 5); return rgb(214 + n * 26, 200 + n * 24, 146 + n * 26); });
       fillTile(TILE.LOG_TOP, (x, y) => { const d = Math.hypot(x - 7.5, y - 7.5); if (d > 6.6) return rgb(86, 58, 34); const r = (Math.floor(d) % 2 === 0) ? 14 : -8; const n = hash2(x, y, 6) * 14; return rgb(166 + r + n, 126 + r + n * 0.8, 76 + r * 0.6); });
       fillTile(TILE.LOG_SIDE, (x, y) => { const s = ((x + Math.floor(hash2(x, y, 7) * 1.2)) % 3 === 0) ? -14 : 6; const n = hash2(x, y, 7) * 18; return rgb(98 + s + n, 68 + s * 0.8 + n * 0.7, 42 + s * 0.5 + n * 0.5); });
-      fillTile(TILE.LEAVES, (x, y) => { const n = hash2(x, y, 8); if (n < 0.2) return null; return rgb(42 + n * 34, 108 + n * 54, 34 + n * 26); });
+      fillTile(TILE.LEAVES, (x, y) => { const n = hash2(x, y, 8); if (n < 0.2) return rgb(22, 54, 18); return rgb(42 + n * 34, 108 + n * 54, 34 + n * 26); });
       fillTile(TILE.WATER, (x, y) => {
         const tau = Math.PI * 2;
         const w = Math.sin((x / 16) * tau + (y / 16) * tau) * 5 + Math.cos((x / 16) * tau * 2 - (y / 16) * tau) * 2.5;
@@ -758,10 +759,10 @@
         return new THREE.ShaderMaterial({
           uniforms: { ...voxelUniforms, uOpacity: { value: opacity }, uAlphaTest: { value: cutout ? 0.45 : 0.0 } },
           vertexShader: `
-            attribute float aSky; attribute float aBlock; attribute float aShade;
-            varying vec2 vUv; varying float vSky; varying float vBlock; varying float vShade; varying float vFogDepth;
+            attribute float aSky; attribute float aBlock; attribute float aShade; attribute vec4 aTileRect;
+            varying vec2 vUv; varying vec4 vTileRect; varying float vSky; varying float vBlock; varying float vShade; varying float vFogDepth;
             void main() {
-              vUv = uv; vSky = aSky; vBlock = aBlock; vShade = aShade;
+              vUv = uv; vTileRect = aTileRect; vSky = aSky; vBlock = aBlock; vShade = aShade;
               vec4 mv = modelViewMatrix * vec4(position, 1.0);
               vFogDepth = -mv.z;
               gl_Position = projectionMatrix * mv;
@@ -770,9 +771,16 @@
           fragmentShader: `
             uniform sampler2D uMap; uniform float uSurfaceLight; uniform vec3 uSkyTint; uniform vec3 uBlockTint;
             uniform vec3 uFogColor; uniform float uFogDensity; uniform float uOpacity; uniform float uAlphaTest;
-            varying vec2 vUv; varying float vSky; varying float vBlock; varying float vShade; varying float vFogDepth;
+            varying vec2 vUv; varying vec4 vTileRect; varying float vSky; varying float vBlock; varying float vShade; varying float vFogDepth;
             void main() {
-              vec4 tex = texture2D(uMap, vUv);
+              float fog = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
+              if (fog >= 0.99) {
+                gl_FragColor = vec4(uFogColor, uOpacity);
+                return;
+              }
+              vec2 localUv = fract(vUv);
+              vec2 atlasUv = mix(vTileRect.xy, vTileRect.zw, localUv);
+              vec4 tex = texture2D(uMap, atlasUv);
               if (uAlphaTest > 0.0 && tex.a < uAlphaTest) discard;
               float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
               vec3 base = mix(vec3(luma), tex.rgb, 0.86);
@@ -782,7 +790,6 @@
               float bw = smoothstep(effSky - 1.2, effSky + 1.5, vBlock);
               vec3 tint = mix(uSkyTint, uBlockTint, bw * step(0.05, vBlock));
               vec3 lit = base * tint * max(skyCurve, blkCurve) * vShade;
-              float fog = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
               gl_FragColor = vec4(mix(lit, uFogColor, clamp(fog, 0.0, 1.0)), tex.a * uOpacity);
             }
           `,
@@ -1065,10 +1072,11 @@
       const torchFacing = new Map();  // "x,y,z" -> 'up'|'px'|'nx'|'pz'|'nz'
       const lodMeshes = new Map();    // "cx,cz" -> { level: 0|1|2, group: THREE.Object3D[] }
 
-      const cKey = (cx, cz) => `${cx},${cz}`;
-      const localIdx = (lx, y, lz) => lx + CHUNK_SIZE * (lz + CHUNK_SIZE * y);
-      const chunkCoord = (v) => Math.floor(v / CHUNK_SIZE);
-      const localCoord = (v) => ((v % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+      // Packed numeric key & bitwise math avoid string allocation in tight chunk loops
+      const cKey = (cx, cz) => ((cx + 32768) * 65536) + (cz + 32768);
+      const localIdx = (lx, y, lz) => lx + ((lz + (y << 4)) << 4);
+      const chunkCoord = (v) => v >> 4;
+      const localCoord = (v) => v & 15;
 
       // Coarse 3D density grid (5x13x5) trilinearly interpolated to 16x48x16 (1.12.1 style!)
       const NX = 5, NY = 13, NZ = 5;
@@ -1233,8 +1241,17 @@
           }
         }
 
+        let maxY = 0;
+        for (let y = WORLD_Y - 1; y >= 0; y--) {
+          const base = y << 8;
+          let found = false;
+          for (let i = 0; i < 256; i++) {
+            if (voxels[base + i] !== BLOCK.AIR) { maxY = y; found = true; break; }
+          }
+          if (found) break;
+        }
         const chunk = {
-          cx, cz, voxels,
+          cx, cz, voxels, maxY,
           skyLight: new Uint8Array(CHUNK_SIZE * WORLD_Y * CHUNK_SIZE),
           blockLight: new Uint8Array(CHUNK_SIZE * WORLD_Y * CHUNK_SIZE),
           torches: [],
@@ -1243,87 +1260,120 @@
         return chunk;
       }
 
-      function computeChunkLighting(chunk) {
-        const { voxels, skyLight, blockLight, torches, cx, cz } = chunk;
-        skyLight.fill(0);
-        blockLight.fill(0);
-        torches.length = 0;
+      function recomputeLightingForChunks(chunks) {
+        if (!chunks || chunks.length === 0) return;
+        const active = new Map();
+        for (const ch of chunks) {
+          if (!ch) continue;
+          const k = cKey(ch.cx, ch.cz);
+          if (active.has(k)) continue;
+          active.set(k, ch);
+          ch.skyLight.fill(0);
+          ch.blockLight.fill(0);
+          ch.torches.length = 0;
+        }
 
         const skyQ = [], blkQ = [];
-        const x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE;
-
-        for (let lx = 0; lx < CHUNK_SIZE; lx++) {
-          for (let lz = 0; lz < CHUNK_SIZE; lz++) {
-            let lvl = LIGHT_MAX;
-            for (let y = WORLD_Y - 1; y >= 0; y--) {
-              const idx = localIdx(lx, y, lz);
-              const id = voxels[idx];
-              if (id === BLOCK.AIR || id === BLOCK.GLASS || id === BLOCK.TORCH) {
-                skyLight[idx] = lvl;
-                if (lvl > 1) skyQ.push(lx, y, lz, lvl);
-                if (id === BLOCK.TORCH) {
-                  blockLight[idx] = LIGHT_MAX; blkQ.push(lx, y, lz, LIGHT_MAX);
-                  torches.push({ x: x0 + lx, y, z: z0 + lz });
-                }
-              } else if (id === BLOCK.LEAVES || id === BLOCK.WATER) {
-                lvl = Math.max(0, lvl - 2);
-                skyLight[idx] = lvl;
-                if (lvl > 1) skyQ.push(lx, y, lz, lvl);
-              } else {
-                if (isLightEmitter(id)) { blockLight[idx] = LIGHT_MAX; blkQ.push(lx, y, lz, LIGHT_MAX); }
-                for (let yy = y - 1; yy >= 0; yy--) {
-                  const i2 = localIdx(lx, yy, lz), id2 = voxels[i2];
-                  if (isLightEmitter(id2)) {
-                    blockLight[i2] = LIGHT_MAX; blkQ.push(lx, yy, lz, LIGHT_MAX);
-                    if (id2 === BLOCK.TORCH) torches.push({ x: x0 + lx, y: yy, z: z0 + lz });
+        for (const ch of active.values()) {
+          const { voxels, skyLight, blockLight, torches, cx, cz } = ch;
+          const x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE;
+          for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+            const wx = x0 + lx;
+            for (let lz = 0; lz < CHUNK_SIZE; lz++) {
+              const wz = z0 + lz;
+              let lvl = LIGHT_MAX;
+              for (let y = WORLD_Y - 1; y >= 0; y--) {
+                const idx = localIdx(lx, y, lz);
+                const id = voxels[idx];
+                if (id === BLOCK.AIR || id === BLOCK.GLASS || id === BLOCK.TORCH) {
+                  skyLight[idx] = lvl;
+                  if (lvl > 1) skyQ.push(wx, y, wz, lvl);
+                  if (id === BLOCK.TORCH) {
+                    blockLight[idx] = LIGHT_MAX; blkQ.push(wx, y, wz, LIGHT_MAX);
+                    torches.push({ x: wx, y, z: wz });
                   }
+                } else if (id === BLOCK.LEAVES || id === BLOCK.WATER) {
+                  lvl = Math.max(0, lvl - 2);
+                  skyLight[idx] = lvl;
+                  if (lvl > 1) skyQ.push(wx, y, wz, lvl);
+                } else {
+                  if (isLightEmitter(id)) { blockLight[idx] = LIGHT_MAX; blkQ.push(wx, y, wz, LIGHT_MAX); }
+                  for (let yy = y - 1; yy >= 0; yy--) {
+                    const i2 = localIdx(lx, yy, lz), id2 = voxels[i2];
+                    if (isLightEmitter(id2)) {
+                      blockLight[i2] = LIGHT_MAX; blkQ.push(wx, yy, wz, LIGHT_MAX);
+                      if (id2 === BLOCK.TORCH) torches.push({ x: wx, y: yy, z: wz });
+                    }
+                  }
+                  break;
                 }
-                break;
               }
             }
           }
         }
 
+        // Seed incoming light only from loaded chunks OUTSIDE the active recompute set
+        // so stale border values inside the edited region can never reflect back as ghost light.
+        for (const ch of active.values()) {
+          const { voxels, skyLight, blockLight, cx, cz } = ch;
+          const x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE;
+          const seedOuterEdge = (ncx, ncz, getEdge) => {
+            const nk = cKey(ncx, ncz);
+            if (active.has(nk)) return;
+            const nc = chunkMap.get(nk);
+            if (!nc) return;
+            for (let y = 0; y < WORLD_Y; y++) {
+              for (let t = 0; t < CHUNK_SIZE; t++) {
+                const { lx, lz, nlx, nlz } = getEdge(t);
+                const idx = localIdx(lx, y, lz);
+                if (!lightPassesThrough(voxels[idx])) continue;
+                const nIdx = localIdx(nlx, y, nlz);
+                const nSky = nc.skyLight[nIdx] - 1;
+                if (nSky > skyLight[idx]) {
+                  skyLight[idx] = nSky;
+                  if (nSky > 1) skyQ.push(x0 + lx, y, z0 + lz, nSky);
+                }
+                const nBlk = nc.blockLight[nIdx] - 1;
+                if (nBlk > blockLight[idx]) {
+                  blockLight[idx] = nBlk;
+                  if (nBlk > 1) blkQ.push(x0 + lx, y, z0 + lz, nBlk);
+                }
+              }
+            }
+          };
+          seedOuterEdge(cx - 1, cz, (t) => ({ lx: 0, lz: t, nlx: CHUNK_SIZE - 1, nlz: t }));
+          seedOuterEdge(cx + 1, cz, (t) => ({ lx: CHUNK_SIZE - 1, lz: t, nlx: 0, nlz: t }));
+          seedOuterEdge(cx, cz - 1, (t) => ({ lx: t, lz: 0, nlx: t, nlz: CHUNK_SIZE - 1 }));
+          seedOuterEdge(cx, cz + 1, (t) => ({ lx: t, lz: CHUNK_SIZE - 1, nlx: t, nlz: 0 }));
+        }
+
+        // Single unified BFS across all active chunks so light propagates symmetrically across borders & corners
         const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
-        const flood = (q, map) => {
+        const flood = (q, isSky) => {
           let h = 0;
           while (h < q.length) {
             const x = q[h++], y = q[h++], z = q[h++], l = q[h++];
             const nl = l - 1; if (nl <= 0) continue;
             for (let d = 0; d < 6; d++) {
               const nx = x + dirs[d][0], ny = y + dirs[d][1], nz = z + dirs[d][2];
-              if (nx < 0 || nx >= CHUNK_SIZE || ny < 0 || ny >= WORLD_Y || nz < 0 || nz >= CHUNK_SIZE) continue;
-              const ni = localIdx(nx, ny, nz);
-              if (!lightPassesThrough(voxels[ni]) || map[ni] >= nl) continue;
+              if (ny < 0 || ny >= WORLD_Y) continue;
+              const tc = active.get(cKey(chunkCoord(nx), chunkCoord(nz)));
+              if (!tc) continue;
+              const ni = localIdx(localCoord(nx), ny, localCoord(nz));
+              if (!lightPassesThrough(tc.voxels[ni])) continue;
+              const map = isSky ? tc.skyLight : tc.blockLight;
+              if (map[ni] >= nl) continue;
               map[ni] = nl;
               if (nl > 1) q.push(nx, ny, nz, nl);
             }
           }
         };
-        // Seed incoming light from loaded cardinal neighbor chunk edges so torches/light cross chunk borders seamlessly
-        const seedBorder = (ncx, ncz, getEdge) => {
-          const nc = chunkMap.get(cKey(ncx, ncz));
-          if (!nc) return;
-          for (let y = 0; y < WORLD_Y; y++) {
-            for (let t = 0; t < CHUNK_SIZE; t++) {
-              const { lx, lz, nlx, nlz } = getEdge(t);
-              const idx = localIdx(lx, y, lz);
-              if (!lightPassesThrough(voxels[idx])) continue;
-              const nIdx = localIdx(nlx, y, nlz);
-              const nSky = nc.skyLight[nIdx] - 1;
-              if (nSky > skyLight[idx]) { skyLight[idx] = nSky; if (nSky > 1) skyQ.push(lx, y, lz, nSky); }
-              const nBlk = nc.blockLight[nIdx] - 1;
-              if (nBlk > blockLight[idx]) { blockLight[idx] = nBlk; if (nBlk > 1) blkQ.push(lx, y, lz, nBlk); }
-            }
-          }
-        };
-        seedBorder(cx - 1, cz, (t) => ({ lx: 0, lz: t, nlx: CHUNK_SIZE - 1, nlz: t }));
-        seedBorder(cx + 1, cz, (t) => ({ lx: CHUNK_SIZE - 1, lz: t, nlx: 0, nlz: t }));
-        seedBorder(cx, cz - 1, (t) => ({ lx: t, lz: 0, nlx: t, nlz: CHUNK_SIZE - 1 }));
-        seedBorder(cx, cz + 1, (t) => ({ lx: t, lz: CHUNK_SIZE - 1, nlx: t, nlz: 0 }));
+        flood(skyQ, true);
+        flood(blkQ, false);
+      }
 
-        flood(skyQ, skyLight);
-        flood(blkQ, blockLight);
+      function computeChunkLighting(chunk) {
+        recomputeLightingForChunks([chunk]);
       }
 
       // Global world accessors
@@ -1362,14 +1412,15 @@
         const lx = localCoord(wx), lz = localCoord(wz);
         const prevId = c.voxels[localIdx(lx, wy, lz)];
         c.voxels[localIdx(lx, wy, lz)] = id;
+        if (id !== BLOCK.AIR && wy > c.maxY) c.maxY = wy;
         blockEdits.set(`${wx},${wy},${wz}`, id);
         if (id !== BLOCK.TORCH) torchFacing.delete(`${wx},${wy},${wz}`);
-        computeChunkLighting(c);
-        rebuildLOD0Mesh(c);
-        // Recompute lighting and meshes for nearby chunks when light can spill across borders
+        // Gather the edited chunk plus all loaded neighbor/corner chunks within LIGHT_MAX,
+        // recompute their lighting together in one unified BFS, then rebuild all affected meshes
+        // so cornerLight() always samples converged neighbor values on both sides of every seam.
         const touchW = lx <= LIGHT_MAX, touchE = lx >= CHUNK_SIZE - 1 - LIGHT_MAX;
         const touchN = lz <= LIGHT_MAX, touchS = lz >= CHUNK_SIZE - 1 - LIGHT_MAX;
-        const affected = [];
+        const affected = [c];
         const addIf = (ncx, ncz) => { const nc = chunkMap.get(cKey(ncx, ncz)); if (nc) affected.push(nc); };
         if (touchW) addIf(cx - 1, cz);
         if (touchE) addIf(cx + 1, cz);
@@ -1379,9 +1430,16 @@
         if (touchE && touchN) addIf(cx + 1, cz - 1);
         if (touchW && touchS) addIf(cx - 1, cz + 1);
         if (touchE && touchS) addIf(cx + 1, cz + 1);
-        // Two passes ensure light entering a neighbor propagates cleanly into corners too
-        for (const nc of affected) computeChunkLighting(nc);
-        for (const nc of affected) rebuildLOD0Mesh(nc);
+        recomputeLightingForChunks(affected);
+        const touchedRegions = new Set();
+        for (const nc of affected) {
+          rebuildLOD0Mesh(nc);
+          touchedRegions.add(lodRegionKey(nc.cx, nc.cz));
+        }
+        for (const rk of touchedRegions) {
+          dirtyLod0Regions.delete(rk);
+          rebuildLod0RegionMesh(rk);
+        }
 
         if (triggerWater) {
           if (id === BLOCK.WATER) enqueueWater(wx, wy, wz, 0);
@@ -1410,6 +1468,8 @@
         const prev = lodMeshes.get(key);
         if (!prev) return;
         for (const m of prev.meshes) { scene.remove(m); m.geometry.dispose(); }
+        if (prev.raw && prev.cx !== undefined) removeChunkFromLodRegion(prev.cx, prev.cz, key);
+        if (prev.raw0 && prev.cx !== undefined) removeChunkFromLod0Region(prev.cx, prev.cz, key);
         lodMeshes.delete(key);
       }
 
@@ -1449,10 +1509,12 @@
         const hw = 0.075, h = 0.62, tx = TILE.TORCH % ATLAS_COLS, ty = Math.floor(TILE.TORCH / ATLAS_COLS), eps = 0.0006;
         const u0 = (tx + 6/16)/ATLAS_COLS+eps, u1 = (tx + 10/16)/ATLAS_COLS-eps;
         const v1 = 1 - ty/ATLAS_ROWS-eps, v0 = 1 - (ty+1)/ATLAS_ROWS+eps;
-        const uvMap = [[u0,v0],[u1,v0],[u1,v1],[u0,v1]];
+        const trSide = [u0, v0, u1, v1];
+        const uvMap = [[0.001,0.001],[0.999,0.001],[0.999,0.999],[0.001,0.999]];
         const fu0 = (tx + 7/16)/ATLAS_COLS+eps, fu1 = (tx + 9/16)/ATLAS_COLS-eps;
         const fv1 = 1 - (ty+0.2/16)/ATLAS_ROWS-eps, fv0 = 1 - (ty+1.8/16)/ATLAS_ROWS+eps;
-        const fUv = [[fu0,fv0],[fu1,fv0],[fu1,fv1],[fu0,fv1]];
+        const trFlame = [fu0, fv0, fu1, fv1];
+        const fUv = [[0.001,0.001],[0.999,0.001],[0.999,0.999],[0.001,0.999]];
         let tiltX = 0, tiltZ = 0, ox = 0.5, oy = 0, oz = 0.5;
         if (facing === 'px') { tiltZ = -0.42; ox = 0.08; oy = 0.16; }
         else if (facing === 'nx') { tiltZ = 0.42; ox = 0.92; oy = 0.16; }
@@ -1464,81 +1526,308 @@
           return [wx + ox + lx*cz - y1*sz, wy + oy + lx*sz + y1*cz, wz + oz + z1];
         };
         const sides = [
-          { n:[1,0,0],  c:[[hw,0,hw],[hw,0,-hw],[hw,h,-hw],[hw,h,hw]], uv:uvMap },
-          { n:[-1,0,0], c:[[-hw,0,-hw],[-hw,0,hw],[-hw,h,hw],[-hw,h,-hw]], uv:uvMap },
-          { n:[0,0,1],  c:[[-hw,0,hw],[hw,0,hw],[hw,h,hw],[-hw,h,hw]], uv:uvMap },
-          { n:[0,0,-1], c:[[hw,0,-hw],[-hw,0,-hw],[-hw,h,-hw],[hw,h,-hw]], uv:uvMap },
-          { n:[0,1,0],  c:[[-hw,h,hw],[hw,h,hw],[hw,h,-hw],[-hw,h,-hw]], uv:fUv },
+          { n:[1,0,0],  c:[[hw,0,hw],[hw,0,-hw],[hw,h,-hw],[hw,h,hw]], uv:uvMap, tr:trSide },
+          { n:[-1,0,0], c:[[-hw,0,-hw],[-hw,0,hw],[-hw,h,hw],[-hw,h,-hw]], uv:uvMap, tr:trSide },
+          { n:[0,0,1],  c:[[-hw,0,hw],[hw,0,hw],[hw,h,hw],[-hw,h,hw]], uv:uvMap, tr:trSide },
+          { n:[0,0,-1], c:[[hw,0,-hw],[-hw,0,-hw],[-hw,h,-hw],[hw,h,-hw]], uv:uvMap, tr:trSide },
+          { n:[0,1,0],  c:[[-hw,h,hw],[hw,h,hw],[hw,h,-hw],[-hw,h,-hw]], uv:fUv, tr:trFlame },
         ];
         for (const f of sides) {
-          const b = buf.pos.length / 3;
+          const b = buf.vc;
+          const nx = f.n[0], ny = f.n[1], nz = f.n[2];
+          const t0 = f.tr[0], t1 = f.tr[1], t2 = f.tr[2], t3 = f.tr[3];
           for (let i = 0; i < 4; i++) {
-            buf.pos.push(...xf(...f.c[i])); buf.norm.push(...f.n); buf.uv.push(...f.uv[i]);
-            buf.sky.push(LIGHT_MAX); buf.blk.push(LIGHT_MAX); buf.shade.push(1.0);
+            const p = xf(f.c[i][0], f.c[i][1], f.c[i][2]);
+            buf.pushVert(p[0], p[1], p[2], nx, ny, nz, f.uv[i][0], f.uv[i][1], LIGHT_MAX, LIGHT_MAX, 1.0, t0, t1, t2, t3);
           }
-          buf.idx.push(b, b+1, b+2, b, b+2, b+3);
+          buf.pushQuadIdx(b, true);
         }
       }
 
-      // LOD 0: Full voxel chunk mesh
+      // Reusable typed-array scratch buffers eliminate dynamic JS array churn & GC spikes during meshing
+      function createMeshScratch(initVerts = 8192) {
+        return {
+          capV: initVerts,
+          capI: initVerts * 2,
+          vc: 0,
+          ic: 0,
+          pos: new Float32Array(initVerts * 3),
+          norm: new Float32Array(initVerts * 3),
+          uv: new Float32Array(initVerts * 2),
+          sky: new Float32Array(initVerts),
+          blk: new Float32Array(initVerts),
+          shade: new Float32Array(initVerts),
+          tile: new Float32Array(initVerts * 4),
+          idx: new Uint32Array(initVerts * 2),
+          reset() { this.vc = 0; this.ic = 0; },
+          growV() {
+            const n = this.capV * 2;
+            const growF = (arr, stride) => { const next = new Float32Array(n * stride); next.set(arr); return next; };
+            this.pos = growF(this.pos, 3);
+            this.norm = growF(this.norm, 3);
+            this.uv = growF(this.uv, 2);
+            this.sky = growF(this.sky, 1);
+            this.blk = growF(this.blk, 1);
+            this.shade = growF(this.shade, 1);
+            this.tile = growF(this.tile, 4);
+            this.capV = n;
+          },
+          growI() {
+            const n = this.capI * 2;
+            const next = new Uint32Array(n);
+            next.set(this.idx);
+            this.idx = next;
+            this.capI = n;
+          },
+          pushVert(x, y, z, nx, ny, nz, u, v, sky, blk, shade, t0, t1, t2, t3) {
+            if (this.vc >= this.capV) this.growV();
+            const v3 = this.vc * 3, v2 = this.vc * 2, v4 = this.vc * 4;
+            this.pos[v3] = x; this.pos[v3 + 1] = y; this.pos[v3 + 2] = z;
+            this.norm[v3] = nx; this.norm[v3 + 1] = ny; this.norm[v3 + 2] = nz;
+            this.uv[v2] = u; this.uv[v2 + 1] = v;
+            this.sky[this.vc] = sky;
+            this.blk[this.vc] = blk;
+            this.shade[this.vc] = shade;
+            this.tile[v4] = t0; this.tile[v4 + 1] = t1; this.tile[v4 + 2] = t2; this.tile[v4 + 3] = t3;
+            this.vc++;
+          },
+          pushQuadIdx(b, flip) {
+            if (this.ic + 6 > this.capI) this.growI();
+            const i = this.ic;
+            if (flip) {
+              this.idx[i] = b; this.idx[i+1] = b+1; this.idx[i+2] = b+2;
+              this.idx[i+3] = b; this.idx[i+4] = b+2; this.idx[i+5] = b+3;
+            } else {
+              this.idx[i] = b+1; this.idx[i+1] = b+2; this.idx[i+2] = b+3;
+              this.idx[i+3] = b+1; this.idx[i+4] = b+3; this.idx[i+5] = b;
+            }
+            this.ic += 6;
+          },
+          toGeometry() {
+            const g = new THREE.BufferGeometry();
+            g.setAttribute('position', new THREE.BufferAttribute(this.pos.slice(0, this.vc * 3), 3));
+            g.setAttribute('normal', new THREE.BufferAttribute(this.norm.slice(0, this.vc * 3), 3));
+            g.setAttribute('uv', new THREE.BufferAttribute(this.uv.slice(0, this.vc * 2), 2));
+            g.setAttribute('aSky', new THREE.BufferAttribute(this.sky.slice(0, this.vc), 1));
+            g.setAttribute('aBlock', new THREE.BufferAttribute(this.blk.slice(0, this.vc), 1));
+            g.setAttribute('aShade', new THREE.BufferAttribute(this.shade.slice(0, this.vc), 1));
+            g.setAttribute('aTileRect', new THREE.BufferAttribute(this.tile.slice(0, this.vc * 4), 4));
+            g.setIndex(new THREE.BufferAttribute(this.idx.slice(0, this.ic), 1));
+            g.computeBoundingSphere();
+            return g;
+          },
+          toRaw() {
+            if (this.vc === 0 || this.ic === 0) return null;
+            return {
+              vc: this.vc,
+              ic: this.ic,
+              pos: this.pos.slice(0, this.vc * 3),
+              norm: this.norm.slice(0, this.vc * 3),
+              uv: this.uv.slice(0, this.vc * 2),
+              sky: this.sky.slice(0, this.vc),
+              blk: this.blk.slice(0, this.vc),
+              shade: this.shade.slice(0, this.vc),
+              tile: this.tile.slice(0, this.vc * 4),
+              idx: this.idx.slice(0, this.ic),
+            };
+          }
+        };
+      }
+      const scratchSolid = createMeshScratch(16384);
+      const scratchCutout = createMeshScratch(4096);
+      const scratchTrans = createMeshScratch(4096);
+
+      // Reusable 2D greedy-meshing slice mask (max 16x48 = 768 cells)
+      const GREEDY_MAX_CELLS = CHUNK_SIZE * WORLD_Y;
+      const gKey = new Int32Array(GREEDY_MAX_CELLS);
+      const gSky = new Float32Array(GREEDY_MAX_CELLS);
+      const gBlk = new Float32Array(GREEDY_MAX_CELLS);
+      const gAo  = new Float32Array(GREEDY_MAX_CELLS);
+      const gId  = new Uint8Array(GREEDY_MAX_CELLS);
+
+      // LOD 0: AO/light-aware Greedy Mesher (merges flat-lit coplanar faces, preserves gradients & torches!)
       function rebuildLOD0Mesh(chunk) {
         const key = cKey(chunk.cx, chunk.cz);
         disposeLOD(key);
-        const mk = () => ({ pos:[], norm:[], uv:[], sky:[], blk:[], shade:[], idx:[] });
-        const solid = mk(), cutout = mk(), trans = mk();
+        scratchSolid.reset(); scratchCutout.reset(); scratchTrans.reset();
         const x0 = chunk.cx * CHUNK_SIZE, z0 = chunk.cz * CHUNK_SIZE;
-        for (let y = 0; y < WORLD_Y; y++) {
+        const yEnd = Math.min(WORLD_Y - 1, (chunk.maxY ?? WORLD_Y - 1));
+        const yCount = yEnd + 1;
+
+        // Pre-pass: torches + cutout blocks emit directly (never merged)
+        for (let y = 0; y <= yEnd; y++) {
           for (let lx = 0; lx < CHUNK_SIZE; lx++) {
             const wx = x0 + lx;
             for (let lz = 0; lz < CHUNK_SIZE; lz++) {
-              const wz = z0 + lz;
               const id = chunk.voxels[localIdx(lx, y, lz)];
               if (id === BLOCK.AIR) continue;
               const def = BLOCK_DEFS[id];
-              if (def.isTorch) { pushTorch(solid, wx, y, wz); continue; }
-              const tgt = def.cutout ? cutout : def.transparent ? trans : solid;
+              if (def.isTorch) { pushTorch(scratchSolid, wx, y, z0 + lz); continue; }
+              if (!def.cutout) continue;
+              const wz = z0 + lz;
               for (const face of FACES) {
-                const nid = getBlock(wx + face.dir[0], y + face.dir[1], wz + face.dir[2]);
-                const nDef = BLOCK_DEFS[nid];
-                const nlx = lx + face.dir[0], ny = y + face.dir[1], nlz = lz + face.dir[2];
-                const neighborChunkLoaded = (nlx < 0 || nlx >= CHUNK_SIZE || nlz < 0 || nlz >= CHUNK_SIZE)
-                  ? chunkMap.has(cKey(chunkCoord(wx + face.dir[0]), chunkCoord(wz + face.dir[2])))
-                  : true;
-                const vis = id === BLOCK.WATER
-                  ? (nid === BLOCK.AIR && (neighborChunkLoaded || ny > SEA_LEVEL))
-                  : def.transparent ? (nid !== id && nDef.transparent) : nDef.transparent;
-                if (!vis) continue;
-                const [u0, v0, u1, v1] = tileUV(def.tiles.all ?? def.tiles[face.type]);
-                const uvm = [[u0,v0],[u1,v0],[u1,v1],[u0,v1]];
-                const b = tgt.pos.length / 3, aov = [], em = isLightEmitter(id);
+                const dx = face.dir[0], dy = face.dir[1], dz = face.dir[2];
+                const nid = getBlock(wx + dx, y + dy, wz + dz);
+                if (!BLOCK_DEFS[nid].transparent) continue;
+                const tr = tileUV(def.tiles.all ?? def.tiles[face.type]);
+                const b = scratchCutout.vc, em = isLightEmitter(id);
+                let ao0 = 1, ao1 = 1, ao2 = 1, ao3 = 1;
                 for (let i = 0; i < 4; i++) {
                   const c = face.corners[i], lt = cornerLight(wx, y, wz, face, c, em);
-                  tgt.pos.push(wx + c[0], y + c[1], wz + c[2]);
-                  tgt.norm.push(...face.dir); tgt.uv.push(...uvm[i]);
-                  tgt.sky.push(lt.sky); tgt.blk.push(lt.blk); tgt.shade.push(face.shade * lt.ao);
-                  aov.push(lt.ao);
+                  const u = (i === 1 || i === 2) ? 0.999 : 0.001;
+                  const v = (i === 2 || i === 3) ? 0.999 : 0.001;
+                  scratchCutout.pushVert(wx + c[0], y + c[1], wz + c[2], dx, dy, dz, u, v, lt.sky, lt.blk, face.shade * lt.ao, tr[0], tr[1], tr[2], tr[3]);
+                  if (i === 0) ao0 = lt.ao; else if (i === 1) ao1 = lt.ao; else if (i === 2) ao2 = lt.ao; else ao3 = lt.ao;
                 }
-                if (aov[0]+aov[2] > aov[1]+aov[3]) tgt.idx.push(b,b+1,b+2,b,b+2,b+3);
-                else tgt.idx.push(b+1,b+2,b+3,b+1,b+3,b);
+                scratchCutout.pushQuadIdx(b, ao0 + ao2 > ao1 + ao3);
               }
             }
           }
         }
-        const meshes = [];
-        const add = (buf, mat) => {
-          if (!buf.pos.length) return;
-          const g = new THREE.BufferGeometry();
-          g.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));
-          g.setAttribute('normal', new THREE.Float32BufferAttribute(buf.norm, 3));
-          g.setAttribute('uv', new THREE.Float32BufferAttribute(buf.uv, 2));
-          g.setAttribute('aSky', new THREE.Float32BufferAttribute(buf.sky, 1));
-          g.setAttribute('aBlock', new THREE.Float32BufferAttribute(buf.blk, 1));
-          g.setAttribute('aShade', new THREE.Float32BufferAttribute(buf.shade, 1));
-          g.setIndex(buf.idx);
-          const m = new THREE.Mesh(g, mat); scene.add(m); meshes.push(m);
-        };
-        add(solid, solidMat); add(cutout, cutoutMat); add(trans, transMat);
-        lodMeshes.set(key, { level: 0, meshes });
+
+        // Greedy pass per face direction across solid & transparent blocks (water!)
+        const faceAxes = [
+          // [sCount, uCount, vCount, toLocal(s,u,v), dU, dV]
+          { dir: [0,1,0],  sc: yCount, uc: 16, vc: 16, loc: (s,u,v) => [u, s, 15 - v], du: [1,0,0],  dv: [0,0,-1] }, // +Y
+          { dir: [0,-1,0], sc: yCount, uc: 16, vc: 16, loc: (s,u,v) => [u, s, v],      du: [1,0,0],  dv: [0,0,1]  }, // -Y
+          { dir: [1,0,0],  sc: 16, uc: 16, vc: yCount, loc: (s,u,v) => [s, v, 15 - u], du: [0,0,-1], dv: [0,1,0]  }, // +X
+          { dir: [-1,0,0], sc: 16, uc: 16, vc: yCount, loc: (s,u,v) => [s, v, u],      du: [0,0,1],  dv: [0,1,0]  }, // -X
+          { dir: [0,0,1],  sc: 16, uc: 16, vc: yCount, loc: (s,u,v) => [u, v, s],      du: [1,0,0],  dv: [0,1,0]  }, // +Z
+          { dir: [0,0,-1], sc: 16, uc: 16, vc: yCount, loc: (s,u,v) => [15 - u, v, s], du: [-1,0,0], dv: [0,1,0]  }, // -Z
+        ];
+
+        for (let fi = 0; fi < 6; fi++) {
+          const face = FACES[fi], ax = faceAxes[fi];
+          const dx = face.dir[0], dy = face.dir[1], dz = face.dir[2];
+          const uc = ax.uc, vc = ax.vc, sc = ax.sc;
+          const totalCells = uc * vc;
+
+          for (let s = 0; s < sc; s++) {
+            gKey.fill(0, 0, totalCells);
+            let anyMergeable = false;
+
+            for (let v = 0; v < vc; v++) {
+              const row = v * uc;
+              for (let u = 0; u < uc; u++) {
+                const [lx, y, lz] = ax.loc(s, u, v);
+                const id = chunk.voxels[localIdx(lx, y, lz)];
+                if (id === BLOCK.AIR) continue;
+                const def = BLOCK_DEFS[id];
+                if (def.isTorch || def.cutout) continue;
+
+                const wx = x0 + lx, wz = z0 + lz;
+                const nid = getBlock(wx + dx, y + dy, wz + dz);
+                const nDef = BLOCK_DEFS[nid];
+                const nlx = lx + dx, ny = y + dy, nlz = lz + dz;
+                const neighborChunkLoaded = (nlx < 0 || nlx >= CHUNK_SIZE || nlz < 0 || nlz >= CHUNK_SIZE)
+                  ? chunkMap.has(cKey(chunkCoord(wx + dx), chunkCoord(wz + dz)))
+                  : true;
+                const vis = id === BLOCK.WATER
+                  ? (nid === BLOCK.AIR && (neighborChunkLoaded || ny > SEA_LEVEL))
+                  : def.transparent
+                    ? (nid !== id && nDef.transparent)
+                    : (nDef.transparent && (neighborChunkLoaded || dy !== 0 || ny > SEA_LEVEL));
+                if (!vis) continue;
+
+                const em = isLightEmitter(id);
+                const c0 = cornerLight(wx, y, wz, face, face.corners[0], em);
+                const c1 = cornerLight(wx, y, wz, face, face.corners[1], em);
+                const c2 = cornerLight(wx, y, wz, face, face.corners[2], em);
+                const c3 = cornerLight(wx, y, wz, face, face.corners[3], em);
+
+                const sk0 = Math.round(c0.sky * 4), sk1 = Math.round(c1.sky * 4), sk2 = Math.round(c2.sky * 4), sk3 = Math.round(c3.sky * 4);
+                const bk0 = Math.round(c0.blk * 4), bk1 = Math.round(c1.blk * 4), bk2 = Math.round(c2.blk * 4), bk3 = Math.round(c3.blk * 4);
+                const a0 = Math.round(c0.ao * 100),  a1 = Math.round(c1.ao * 100),  a2 = Math.round(c2.ao * 100),  a3 = Math.round(c3.ao * 100);
+
+                // Flat-lit faces enter the greedy mask; gradient/AO-shadow faces emit directly to preserve smooth interpolation
+                if (sk0 === sk1 && sk1 === sk2 && sk2 === sk3 &&
+                    bk0 === bk1 && bk1 === bk2 && bk2 === bk3 &&
+                    a0 === a1 && a1 === a2 && a2 === a3) {
+                  const idx = row + u;
+                  // Pack (id, sk0, bk0, a0) into a positive 31-bit integer key
+                  gKey[idx] = (id << 22) | (sk0 << 15) | (bk0 << 8) | a0;
+                  gId[idx] = id;
+                  gSky[idx] = c0.sky;
+                  gBlk[idx] = c0.blk;
+                  gAo[idx] = c0.ao;
+                  anyMergeable = true;
+                } else {
+                  const tgt = def.transparent ? scratchTrans : scratchSolid;
+                  const tr = tileUV(def.tiles.all ?? def.tiles[face.type]);
+                  const b = tgt.vc;
+                  const lts = [c0, c1, c2, c3];
+                  for (let i = 0; i < 4; i++) {
+                    const c = face.corners[i], lt = lts[i];
+                    const lu = (i === 1 || i === 2) ? 0.999 : 0.001;
+                    const lv = (i === 2 || i === 3) ? 0.999 : 0.001;
+                    tgt.pushVert(wx + c[0], y + c[1], wz + c[2], dx, dy, dz, lu, lv, lt.sky, lt.blk, face.shade * lt.ao, tr[0], tr[1], tr[2], tr[3]);
+                  }
+                  tgt.pushQuadIdx(b, c0.ao + c2.ao > c1.ao + c3.ao);
+                }
+              }
+            }
+
+            if (!anyMergeable) continue;
+            // Greedy 2D rectangle merge on flat-lit cells
+            const dUx = ax.du[0], dUy = ax.du[1], dUz = ax.du[2];
+            const dVx = ax.dv[0], dVy = ax.dv[1], dVz = ax.dv[2];
+            const cBase = face.corners[0];
+
+            for (let v = 0; v < vc; v++) {
+              const row = v * uc;
+              for (let u = 0; u < uc; ) {
+                const startIdx = row + u;
+                const mk = gKey[startIdx];
+                if (mk === 0) { u++; continue; }
+
+                // Expand width along U
+                let w = 1;
+                while (u + w < uc && gKey[startIdx + w] === mk) w++;
+
+                // Expand height along V while entire width matches
+                let h = 1;
+                outer: while (v + h < vc) {
+                  const nextRow = (v + h) * uc + u;
+                  for (let k = 0; k < w; k++) {
+                    if (gKey[nextRow + k] !== mk) break outer;
+                  }
+                  h++;
+                }
+
+                // Emit merged quad with repeating local UVs (0..w, 0..h)
+                const id = gId[startIdx];
+                const def = BLOCK_DEFS[id];
+                const tgt = def.transparent ? scratchTrans : scratchSolid;
+                const tr = tileUV(def.tiles.all ?? def.tiles[face.type]);
+                const sky = gSky[startIdx], blk = gBlk[startIdx], sh = face.shade * gAo[startIdx];
+                const [lx, y, lz] = ax.loc(s, u, v);
+                const px = x0 + lx + cBase[0];
+                const py = y + cBase[1];
+                const pz = z0 + lz + cBase[2];
+                const b = tgt.vc;
+                const epsU = w - 0.0001, epsV = h - 0.0001;
+                tgt.pushVert(px, py, pz, dx, dy, dz, 0.0001, 0.0001, sky, blk, sh, tr[0], tr[1], tr[2], tr[3]);
+                tgt.pushVert(px + dUx * w, py + dUy * w, pz + dUz * w, dx, dy, dz, epsU, 0.0001, sky, blk, sh, tr[0], tr[1], tr[2], tr[3]);
+                tgt.pushVert(px + dUx * w + dVx * h, py + dUy * w + dVy * h, pz + dUz * w + dVz * h, dx, dy, dz, epsU, epsV, sky, blk, sh, tr[0], tr[1], tr[2], tr[3]);
+                tgt.pushVert(px + dVx * h, py + dVy * h, pz + dVz * h, dx, dy, dz, 0.0001, epsV, sky, blk, sh, tr[0], tr[1], tr[2], tr[3]);
+                tgt.pushQuadIdx(b, true);
+
+                // Clear merged rectangle from mask
+                for (let dv = 0; dv < h; dv++) {
+                  const r = (v + dv) * uc + u;
+                  for (let du = 0; du < w; du++) gKey[r + du] = 0;
+                }
+                u += w;
+              }
+            }
+          }
+        }
+
+        addChunkToLod0Region(chunk.cx, chunk.cz, key, {
+          solid: scratchSolid.toRaw(),
+          cutout: scratchCutout.toRaw(),
+          trans: scratchTrans.toRaw(),
+        });
       }
 
       function biomeColAt(wx, wz, h) {
@@ -1549,6 +1838,167 @@
         return { y: h + 1, col: BIOME_COLORS[b.biome] || BIOME_COLORS.Plains, isWater: false };
       }
 
+      // 4×4 Region batching for LOD 1 & LOD 2: collapses up to 16 distant chunk meshes into 1 draw call
+      const LOD_REGION_SIZE = 4;
+      const lodRegionMeshes = new Map(); // rKey -> THREE.Mesh
+      const lodRegionChunks = new Map(); // rKey -> Set<chunkKey>
+      const dirtyLodRegions = new Set(); // Set<rKey>
+      const lodRegionKey = (cx, cz) => cKey(cx >> 2, cz >> 2);
+
+      function removeChunkFromLodRegion(cx, cz, key) {
+        const rk = lodRegionKey(cx, cz);
+        const set = lodRegionChunks.get(rk);
+        if (set && set.delete(key)) {
+          dirtyLodRegions.add(rk);
+          if (set.size === 0) lodRegionChunks.delete(rk);
+        }
+      }
+
+      function addChunkToLodRegion(cx, cz, key, raw) {
+        const rk = lodRegionKey(cx, cz);
+        let set = lodRegionChunks.get(rk);
+        if (!set) { set = new Set(); lodRegionChunks.set(rk, set); }
+        set.add(key);
+        dirtyLodRegions.add(rk);
+        lodMeshes.set(key, { level: raw.level, cx, cz, meshes: [], raw });
+      }
+
+      function rebuildLodRegionMesh(rk) {
+        const prev = lodRegionMeshes.get(rk);
+        if (prev) { scene.remove(prev); prev.geometry.dispose(); lodRegionMeshes.delete(rk); }
+        const set = lodRegionChunks.get(rk);
+        if (!set || set.size === 0) return;
+        let totalVerts = 0, totalIdx = 0;
+        for (const ck of set) {
+          const entry = lodMeshes.get(ck);
+          if (!entry || !entry.raw) continue;
+          totalVerts += entry.raw.pos.length / 3;
+          totalIdx += entry.raw.idx.length;
+        }
+        if (totalIdx === 0) return;
+        const pos = new Float32Array(totalVerts * 3);
+        const col = new Float32Array(totalVerts * 3);
+        const idx = new Uint32Array(totalIdx);
+        let vOff = 0, iOff = 0;
+        for (const ck of set) {
+          const entry = lodMeshes.get(ck);
+          if (!entry || !entry.raw) continue;
+          const r = entry.raw;
+          pos.set(r.pos, vOff * 3);
+          col.set(r.col, vOff * 3);
+          const ri = r.idx;
+          for (let j = 0; j < ri.length; j++) idx[iOff + j] = ri[j] + vOff;
+          vOff += r.pos.length / 3;
+          iOff += ri.length;
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        g.setIndex(new THREE.BufferAttribute(idx, 1));
+        g.computeBoundingSphere();
+        const m = new THREE.Mesh(g, lodMat);
+        scene.add(m);
+        lodRegionMeshes.set(rk, m);
+      }
+
+      // 4×4 Region batching for LOD 0: collapses up to 16 full-detail chunks (up to 48 meshes) into <= 3 draw calls!
+      const lod0RegionMeshes = new Map(); // rKey -> THREE.Mesh[]
+      const lod0RegionChunks = new Map(); // rKey -> Set<chunkKey>
+      const dirtyLod0Regions = new Set(); // Set<rKey>
+
+      function removeChunkFromLod0Region(cx, cz, key) {
+        const rk = lodRegionKey(cx, cz);
+        const set = lod0RegionChunks.get(rk);
+        if (set && set.delete(key)) {
+          dirtyLod0Regions.add(rk);
+          if (set.size === 0) lod0RegionChunks.delete(rk);
+        }
+      }
+
+      function addChunkToLod0Region(cx, cz, key, raw0) {
+        const rk = lodRegionKey(cx, cz);
+        let set = lod0RegionChunks.get(rk);
+        if (!set) { set = new Set(); lod0RegionChunks.set(rk, set); }
+        set.add(key);
+        dirtyLod0Regions.add(rk);
+        lodMeshes.set(key, { level: 0, cx, cz, meshes: [], raw0 });
+      }
+
+      function mergeLod0Layer(set, layer, mat) {
+        let totalV = 0, totalI = 0;
+        for (const ck of set) {
+          const r = lodMeshes.get(ck)?.raw0?.[layer];
+          if (!r) continue;
+          totalV += r.vc; totalI += r.ic;
+        }
+        if (totalI === 0) return null;
+        const pos = new Float32Array(totalV * 3);
+        const norm = new Float32Array(totalV * 3);
+        const uv = new Float32Array(totalV * 2);
+        const sky = new Float32Array(totalV);
+        const blk = new Float32Array(totalV);
+        const shade = new Float32Array(totalV);
+        const tile = new Float32Array(totalV * 4);
+        const idx = new Uint32Array(totalI);
+        let vOff = 0, iOff = 0;
+        for (const ck of set) {
+          const r = lodMeshes.get(ck)?.raw0?.[layer];
+          if (!r) continue;
+          pos.set(r.pos, vOff * 3);
+          norm.set(r.norm, vOff * 3);
+          uv.set(r.uv, vOff * 2);
+          sky.set(r.sky, vOff);
+          blk.set(r.blk, vOff);
+          shade.set(r.shade, vOff);
+          tile.set(r.tile, vOff * 4);
+          const ri = r.idx;
+          for (let j = 0; j < ri.length; j++) idx[iOff + j] = ri[j] + vOff;
+          vOff += r.vc;
+          iOff += ri.length;
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        g.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+        g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+        g.setAttribute('aSky', new THREE.BufferAttribute(sky, 1));
+        g.setAttribute('aBlock', new THREE.BufferAttribute(blk, 1));
+        g.setAttribute('aShade', new THREE.BufferAttribute(shade, 1));
+        g.setAttribute('aTileRect', new THREE.BufferAttribute(tile, 4));
+        g.setIndex(new THREE.BufferAttribute(idx, 1));
+        g.computeBoundingSphere();
+        const m = new THREE.Mesh(g, mat);
+        scene.add(m);
+        return m;
+      }
+
+      function rebuildLod0RegionMesh(rk) {
+        const prev = lod0RegionMeshes.get(rk);
+        if (prev) {
+          for (const m of prev) { scene.remove(m); m.geometry.dispose(); }
+          lod0RegionMeshes.delete(rk);
+        }
+        const set = lod0RegionChunks.get(rk);
+        if (!set || set.size === 0) return;
+        const out = [];
+        const ms = mergeLod0Layer(set, 'solid', solidMat); if (ms) out.push(ms);
+        const mc = mergeLod0Layer(set, 'cutout', cutoutMat); if (mc) out.push(mc);
+        const mt = mergeLod0Layer(set, 'trans', transMat); if (mt) out.push(mt);
+        if (out.length > 0) lod0RegionMeshes.set(rk, out);
+      }
+
+      function disposeAllLodRegions() {
+        for (const m of lodRegionMeshes.values()) { scene.remove(m); m.geometry.dispose(); }
+        lodRegionMeshes.clear();
+        lodRegionChunks.clear();
+        dirtyLodRegions.clear();
+        for (const arr of lod0RegionMeshes.values()) {
+          for (const m of arr) { scene.remove(m); m.geometry.dispose(); }
+        }
+        lod0RegionMeshes.clear();
+        lod0RegionChunks.clear();
+        dirtyLod0Regions.clear();
+      }
+
       // LOD 1: 4×4 merged voxel columns (crisp surface + culled cliff sides, seamless water)
       function buildLOD1Mesh(cx, cz) {
         const key = cKey(cx, cz);
@@ -1557,8 +2007,9 @@
         const x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE, step = 4;
         const pushQ = (a, b, c, d, color, shade) => {
           const base = pos.length / 3;
-          pos.push(...a, ...b, ...c, ...d);
-          for (let i = 0; i < 4; i++) col.push(color[0]*shade, color[1]*shade, color[2]*shade);
+          pos.push(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2], d[0],d[1],d[2]);
+          const r = color[0]*shade, g = color[1]*shade, bl = color[2]*shade;
+          for (let i = 0; i < 4; i++) col.push(r, g, bl);
           idx.push(base, base+1, base+2, base, base+2, base+3);
         };
         const sampleCell = (wx, wz) => {
@@ -1583,12 +2034,12 @@
             if (nW.y < yTop) pushQ([wx,nW.y,wz],[wx,nW.y,wz+step],[wx,yTop,wz+step],[wx,yTop,wz], sideCol, 0.74);
           }
         }
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-        g.setIndex(idx);
-        const m = new THREE.Mesh(g, lodMat); scene.add(m);
-        lodMeshes.set(key, { level: 1, meshes: [m] });
+        addChunkToLodRegion(cx, cz, key, {
+          level: 1,
+          pos: new Float32Array(pos),
+          col: new Float32Array(col),
+          idx: new Uint32Array(idx),
+        });
       }
 
       // LOD 2: Coarse horizon heightmap mesh (4×4 grid quads, ultra cheap!)
@@ -1612,16 +2063,357 @@
             idx.push(a, c, b, b, c, d);
           }
         }
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-        g.setIndex(idx);
-        const m = new THREE.Mesh(g, lodMat); scene.add(m);
-        lodMeshes.set(key, { level: 2, meshes: [m] });
+        addChunkToLodRegion(cx, cz, key, {
+          level: 2,
+          pos: new Float32Array(pos),
+          col: new Float32Array(col),
+          idx: new Uint32Array(idx),
+        });
       }
 
       // ============================================================
+      // 6b. INLINE BLOB WEB WORKER POOL (ZERO-COPY TRANSFERABLE BUFFERS)
+      // Offloads terrain noise, caves, ores, trees, and LOD 1/2 geometry off the main thread.
+      // Automatically falls back to main-thread generation if Blob workers are unavailable.
+      // ============================================================
+      function applyCabinAndEdits(cx, cz, voxels, maxY) {
+        if (cx === 0 && cz === -1) {
+          const hx = 6, hz = 10;
+          let baseY = SEA_LEVEL + 2;
+          for (let y = WORLD_Y - 4; y > SEA_LEVEL; y--) {
+            if (BLOCK_DEFS[voxels[localIdx(hx, y, hz)]].solid) { baseY = y + 1; break; }
+          }
+          for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+            voxels[localIdx(hx + dx, baseY - 1, hz + dz)] = BLOCK.COBBLESTONE;
+            for (let dy = 0; dy <= 4; dy++) voxels[localIdx(hx + dx, baseY + dy, hz + dz)] = BLOCK.AIR;
+          }
+          for (let dy = 0; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+            if (Math.abs(dx) !== 2 && Math.abs(dz) !== 2) continue;
+            if (dz === 2 && dx === 0 && dy < 2) continue;
+            if (dy === 1 && ((Math.abs(dx) === 2 && dz === 0) || (dz === -2 && dx === 0))) voxels[localIdx(hx + dx, baseY + dy, hz + dz)] = BLOCK.GLASS;
+            else if (Math.abs(dx) === 2 && Math.abs(dz) === 2) voxels[localIdx(hx + dx, baseY + dy, hz + dz)] = BLOCK.LOG;
+            else voxels[localIdx(hx + dx, baseY + dy, hz + dz)] = BLOCK.PLANKS;
+          }
+          for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) voxels[localIdx(hx + dx, baseY + 3, hz + dz)] = BLOCK.BRICK;
+          voxels[localIdx(hx, baseY + 2, hz)] = BLOCK.GLOWSTONE;
+          voxels[localIdx(hx - 1, baseY, hz + 3)] = BLOCK.TORCH;
+          voxels[localIdx(hx + 1, baseY, hz + 3)] = BLOCK.TORCH;
+          if (baseY + 3 > maxY) maxY = baseY + 3;
+        }
+        for (const [ek, bid] of blockEdits.entries()) {
+          const parts = ek.split(',');
+          const wx = +parts[0], wy = +parts[1], wz = +parts[2];
+          if (chunkCoord(wx) === cx && chunkCoord(wz) === cz && wy >= 0 && wy < WORLD_Y) {
+            voxels[localIdx(localCoord(wx), wy, localCoord(wz))] = bid;
+            if (bid !== BLOCK.AIR && wy > maxY) maxY = wy;
+          }
+        }
+        return maxY;
+      }
+
+      const WORKER_SCRIPT = `
+        const CHUNK_SIZE = ${CHUNK_SIZE};
+        const WORLD_Y = ${WORLD_Y};
+        const SEA_LEVEL = ${SEA_LEVEL};
+        const BLOCK = ${JSON.stringify(BLOCK)};
+        const BIOME_COLORS = ${JSON.stringify(BIOME_COLORS)};
+        const NX = 5, NY = 13, NZ = 5;
+        const densityGrid = new Float32Array(NX * NY * NZ);
+        let worldSeed = 1;
+        const localIdx = (lx, y, lz) => lx + ((lz + (y << 4)) << 4);
+        ${hash2.toString()}
+        ${hash3.toString()}
+        const fade = (t) => t * t * (3 - 2 * t);
+        const lerp = (a, b, t) => a + (b - a) * t;
+        ${noise2D.toString()}
+        ${noise3D.toString()}
+        ${fbm2D.toString()}
+        ${sampleBiome.toString()}
+        ${biomeColAt.toString()}
+
+        function genChunk(cx, cz) {
+          const voxels = new Uint8Array(CHUNK_SIZE * WORLD_Y * CHUNK_SIZE);
+          const x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE;
+          for (let gx = 0; gx < NX; gx++) {
+            const wx = x0 + gx * 4;
+            for (let gz = 0; gz < NZ; gz++) {
+              const wz = z0 + gz * 4;
+              const info = sampleBiome(wx, wz);
+              for (let gy = 0; gy < NY; gy++) {
+                const wy = gy * 4;
+                const n3 = noise3D(wx * 0.048, wy * 0.072, wz * 0.048, worldSeed + 515) - 0.5;
+                const overhang = info.biome === 'Mountains' ? 1.05 : 0.34;
+                densityGrid[gx + NX * (gz + NZ * gy)] = (info.height - wy) / Math.max(3.5, info.amp * 0.65 + 2.5) + n3 * overhang * 1.35;
+              }
+            }
+          }
+          const sampleD = (lx, y, lz) => {
+            const fx = lx / 4, fy = y / 4, fz = lz / 4;
+            const gx = Math.min(NX - 2, Math.floor(fx)), gy = Math.min(NY - 2, Math.floor(fy)), gz = Math.min(NZ - 2, Math.floor(fz));
+            const tx = fx - gx, ty = fy - gy, tz = fz - gz;
+            const g = (ix, iy, iz) => densityGrid[ix + NX * (iz + NZ * iy)];
+            return lerp(
+              lerp(lerp(g(gx,gy,gz), g(gx+1,gy,gz), tx), lerp(g(gx,gy+1,gz), g(gx+1,gy+1,gz), tx), ty),
+              lerp(lerp(g(gx,gy,gz+1), g(gx+1,gy,gz+1), tx), lerp(g(gx,gy+1,gz+1), g(gx+1,gy+1,gz+1), tx), ty),
+              tz
+            );
+          };
+          const biomes = new Array(CHUNK_SIZE * CHUNK_SIZE);
+          for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+            const wx = x0 + lx;
+            for (let lz = 0; lz < CHUNK_SIZE; lz++) {
+              const wz = z0 + lz;
+              const b = sampleBiome(wx, wz);
+              biomes[lx + lz * CHUNK_SIZE] = b;
+              let topY = 0;
+              for (let y = 0; y < WORLD_Y - 1; y++) {
+                if (y === 0) { voxels[localIdx(lx, y, lz)] = BLOCK.BEDROCK; continue; }
+                let solid = sampleD(lx, y, lz) > 0;
+                if (solid && y > 3 && y < b.height - 3 && y < 22) {
+                  if (noise3D(wx * 0.085, y * 0.11, wz * 0.085, worldSeed + 808) > 0.72) solid = false;
+                }
+                if (solid) { voxels[localIdx(lx, y, lz)] = BLOCK.STONE; topY = y; }
+              }
+              for (let y = WORLD_Y - 2; y >= 1; y--) {
+                if (voxels[localIdx(lx, y, lz)] === BLOCK.STONE && (y === WORLD_Y - 2 || voxels[localIdx(lx, y + 1, lz)] === BLOCK.AIR)) {
+                  if (y >= 34 && b.biome === 'Mountains') {
+                    voxels[localIdx(lx, y, lz)] = BLOCK.SNOW;
+                  } else if (b.biome === 'Desert' || b.biome === 'Beach' || y <= SEA_LEVEL) {
+                    voxels[localIdx(lx, y, lz)] = BLOCK.SAND;
+                    for (let d = 1; d <= 2 && y - d >= 1; d++) {
+                      if (voxels[localIdx(lx, y - d, lz)] === BLOCK.STONE) voxels[localIdx(lx, y - d, lz)] = BLOCK.SAND;
+                    }
+                  } else if (b.biome === 'Mountains' && y >= 28) {
+                    voxels[localIdx(lx, y, lz)] = BLOCK.STONE;
+                  } else {
+                    voxels[localIdx(lx, y, lz)] = BLOCK.GRASS;
+                    for (let d = 1; d <= 3 && y - d >= 1; d++) {
+                      if (voxels[localIdx(lx, y - d, lz)] === BLOCK.STONE) voxels[localIdx(lx, y - d, lz)] = BLOCK.DIRT;
+                    }
+                  }
+                }
+              }
+              for (let y = 1; y < topY - 2 && y < WORLD_Y - 2; y++) {
+                const id = voxels[localIdx(lx, y, lz)];
+                if (id !== BLOCK.STONE || voxels[localIdx(lx, y + 1, lz)] === BLOCK.AIR) continue;
+                const ore = hash3(wx, y, wz, worldSeed + 909);
+                if (y <= 6 && ore > 0.968) voxels[localIdx(lx, y, lz)] = BLOCK.DIAMOND_ORE;
+                else if (y <= 11 && ore > 0.952) voxels[localIdx(lx, y, lz)] = BLOCK.GOLD_ORE;
+                else if (ore > 0.93) voxels[localIdx(lx, y, lz)] = BLOCK.COAL_ORE;
+              }
+              for (let y = 1; y <= SEA_LEVEL; y++) {
+                if (voxels[localIdx(lx, y, lz)] === BLOCK.AIR) voxels[localIdx(lx, y, lz)] = BLOCK.WATER;
+              }
+            }
+          }
+          for (let lx = 2; lx < CHUNK_SIZE - 2; lx++) {
+            for (let lz = 2; lz < CHUNK_SIZE - 2; lz++) {
+              const b = biomes[lx + lz * CHUNK_SIZE];
+              const prob = b.biome === 'Forest' ? 0.945 : b.biome === 'Plains' ? 0.99 : 1.0;
+              if (prob >= 1.0) continue;
+              const wx = x0 + lx, wz = z0 + lz;
+              if (Math.hypot(wx - 4, wz + 4) < 7) continue;
+              if (hash2(wx, wz, worldSeed + 777) > prob) {
+                let sy = -1;
+                for (let y = WORLD_Y - 8; y > SEA_LEVEL + 1; y--) {
+                  if (voxels[localIdx(lx, y, lz)] === BLOCK.GRASS) { sy = y + 1; break; }
+                }
+                if (sy > 0) {
+                  const th = 4 + Math.floor(hash2(wx, wz, worldSeed + 77) * 2);
+                  for (let i = 0; i < th; i++) voxels[localIdx(lx, sy + i, lz)] = BLOCK.LOG;
+                  const top = sy + th;
+                  for (let dy = -2; dy <= 1; dy++) {
+                    const r = dy >= 0 ? 1 : 2;
+                    for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+                      if (Math.abs(dx) === r && Math.abs(dz) === r && dy > -2 && hash2(wx + dx, wz + dz, dy) > 0.45) continue;
+                      const tx = lx + dx, ty = top + dy, tz = lz + dz;
+                      if (tx >= 0 && tx < CHUNK_SIZE && tz >= 0 && tz < CHUNK_SIZE && ty < WORLD_Y && voxels[localIdx(tx, ty, tz)] === BLOCK.AIR) {
+                        voxels[localIdx(tx, ty, tz)] = BLOCK.LEAVES;
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+          let maxY = 0;
+          for (let y = WORLD_Y - 1; y >= 0; y--) {
+            const base = y << 8;
+            let found = false;
+            for (let i = 0; i < 256; i++) {
+              if (voxels[base + i] !== BLOCK.AIR) { maxY = y; found = true; break; }
+            }
+            if (found) break;
+          }
+          return { voxels, maxY };
+        }
+
+        function genLOD1(cx, cz) {
+          const pos = [], col = [], idx = [];
+          const x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE, step = 4;
+          const pushQ = (a, b, c, d, color, shade) => {
+            const base = pos.length / 3;
+            pos.push(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2], d[0],d[1],d[2]);
+            const r = color[0]*shade, g = color[1]*shade, bl = color[2]*shade;
+            for (let i = 0; i < 4; i++) col.push(r, g, bl);
+            idx.push(base, base+1, base+2, base, base+2, base+3);
+          };
+          const sampleCell = (wx, wz) => {
+            const info = sampleBiome(wx + 2, wz + 2);
+            return biomeColAt(wx + 2, wz + 2, info.height);
+          };
+          for (let lx = 0; lx < CHUNK_SIZE; lx += step) {
+            for (let lz = 0; lz < CHUNK_SIZE; lz += step) {
+              const wx = x0 + lx, wz = z0 + lz;
+              const s = sampleCell(wx, wz);
+              const yTop = s.y;
+              pushQ([wx,yTop,wz+step],[wx+step,yTop,wz+step],[wx+step,yTop,wz],[wx,yTop,wz], s.col, 1.0);
+              if (s.isWater) continue;
+              const sideCol = [0.46, 0.42, 0.36];
+              const nS = sampleCell(wx, wz + step);
+              if (nS.y < yTop) pushQ([wx,nS.y,wz+step],[wx+step,nS.y,wz+step],[wx+step,yTop,wz+step],[wx,yTop,wz+step], sideCol, 0.85);
+              const nN = sampleCell(wx, wz - step);
+              if (nN.y < yTop) pushQ([wx+step,nN.y,wz],[wx,nN.y,wz],[wx,yTop,wz],[wx+step,yTop,wz], sideCol, 0.72);
+              const nE = sampleCell(wx + step, wz);
+              if (nE.y < yTop) pushQ([wx+step,nE.y,wz+step],[wx+step,nE.y,wz],[wx+step,yTop,wz],[wx+step,yTop,wz+step], sideCol, 0.80);
+              const nW = sampleCell(wx - step, wz);
+              if (nW.y < yTop) pushQ([wx,nW.y,wz],[wx,nW.y,wz+step],[wx,yTop,wz+step],[wx,yTop,wz], sideCol, 0.74);
+            }
+          }
+          return { pos: new Float32Array(pos), col: new Float32Array(col), idx: new Uint32Array(idx) };
+        }
+
+        function genLOD2(cx, cz) {
+          const seg = 4, step = CHUNK_SIZE / seg, x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE;
+          const pos = [], col = [], idx = [];
+          for (let gz = 0; gz <= seg; gz++) {
+            for (let gx = 0; gx <= seg; gx++) {
+              const wx = x0 + gx * step, wz = z0 + gz * step;
+              const info = sampleBiome(wx, wz);
+              const s = biomeColAt(wx, wz, info.height);
+              pos.push(wx, s.y, wz);
+              col.push(s.col[0], s.col[1], s.col[2]);
+            }
+          }
+          for (let gz = 0; gz < seg; gz++) {
+            for (let gx = 0; gx < seg; gx++) {
+              const a = gz * (seg + 1) + gx, b = a + 1, c = a + seg + 1, d = c + 1;
+              idx.push(a, c, b, b, c, d);
+            }
+          }
+          return { pos: new Float32Array(pos), col: new Float32Array(col), idx: new Uint32Array(idx) };
+        }
+
+        self.onmessage = (e) => {
+          const { type, genId, seed, cx, cz, key } = e.data;
+          worldSeed = seed;
+          if (type === 'chunk') {
+            const { voxels, maxY } = genChunk(cx, cz);
+            self.postMessage({ type, genId, cx, cz, key, voxels: voxels.buffer, maxY }, [voxels.buffer]);
+          } else {
+            const out = type === 'lod1' ? genLOD1(cx, cz) : genLOD2(cx, cz);
+            self.postMessage(
+              { type, genId, cx, cz, key, pos: out.pos.buffer, col: out.col.buffer, idx: out.idx.buffer },
+              [out.pos.buffer, out.col.buffer, out.idx.buffer]
+            );
+          }
+        };
+      `;
+
+      let terrainWorkers = [];
+      let terrainWorkerRR = 0;
+      let terrainWorkerOk = false;
+      let workerGenId = 1;
+      const inFlightJobs = new Set();
+      let desiredTargets = new Map(); // chunkKey -> targetLod
+
+      function initTerrainWorkerPool() {
+        try {
+          if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined') return;
+          const count = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
+          const blob = new Blob([WORKER_SCRIPT], { type: 'application/javascript' });
+          const url = URL.createObjectURL(blob);
+          for (let i = 0; i < count; i++) {
+            const w = new Worker(url);
+            w.onmessage = handleWorkerResult;
+            w.onerror = () => { terrainWorkerOk = false; };
+            terrainWorkers.push(w);
+          }
+          terrainWorkerOk = terrainWorkers.length > 0;
+        } catch (err) {
+          terrainWorkers = [];
+          terrainWorkerOk = false;
+        }
+      }
+
+      const readyChunkQueue = [];
+      const readyLodQueue = [];
+
+      function handleWorkerResult(e) {
+        const d = e.data;
+        inFlightJobs.delete(d.key);
+        if (d.genId !== workerGenId) return;
+        if (d.type === 'chunk') readyChunkQueue.push(d);
+        else readyLodQueue.push(d);
+      }
+
+      function drainWorkerQueues(maxChunks = 3, maxLods = 12) {
+        let pc = 0;
+        while (readyChunkQueue.length > 0 && pc < maxChunks) {
+          const d = readyChunkQueue.shift();
+          if (d.genId !== workerGenId) continue;
+          const wanted = desiredTargets.get(d.key);
+          if (wanted !== 0 || chunkMap.has(d.key)) continue;
+          const voxels = new Uint8Array(d.voxels);
+          const maxY = applyCabinAndEdits(d.cx, d.cz, voxels, d.maxY);
+          const chunk = {
+            cx: d.cx, cz: d.cz, voxels, maxY,
+            skyLight: new Uint8Array(CHUNK_SIZE * WORLD_Y * CHUNK_SIZE),
+            blockLight: new Uint8Array(CHUNK_SIZE * WORLD_Y * CHUNK_SIZE),
+            torches: [],
+          };
+          chunkMap.set(d.key, chunk);
+          computeChunkLighting(chunk);
+          dirtyBorderMeshes.delete(d.key);
+          rebuildLOD0Mesh(chunk);
+          markLoadedLOD0NeighborsDirty(d.cx, d.cz);
+          pc++;
+        }
+        let pl = 0;
+        while (readyLodQueue.length > 0 && pl < maxLods) {
+          const d = readyLodQueue.shift();
+          if (d.genId !== workerGenId) continue;
+          const wanted = desiredTargets.get(d.key);
+          const level = d.type === 'lod1' ? 1 : 2;
+          if (wanted !== level) continue;
+          const cur = lodMeshes.get(d.key);
+          if (cur && cur.level === level) continue;
+          disposeLOD(d.key);
+          if (chunkMap.has(d.key)) chunkMap.delete(d.key);
+          addChunkToLodRegion(d.cx, d.cz, d.key, {
+            level,
+            pos: new Float32Array(d.pos),
+            col: new Float32Array(d.col),
+            idx: new Uint32Array(d.idx),
+          });
+          pl++;
+        }
+      }
+
+      function dispatchWorkerJob(type, cx, cz, key) {
+        if (!terrainWorkerOk || inFlightJobs.has(key)) return false;
+        inFlightJobs.add(key);
+        const w = terrainWorkers[terrainWorkerRR % terrainWorkers.length];
+        terrainWorkerRR++;
+        w.postMessage({ type, genId: workerGenId, seed: worldSeed, cx, cz, key });
+        return true;
+      }
+
+      initTerrainWorkerPool();
+
+      // ============================================================
       // 7. CHUNK STREAMING MANAGER (TIME-SLICED LOD RING)
+
       // ============================================================
       let lastPlayerCx = null, lastPlayerCz = null;
       let streamQueue = [];
@@ -1629,6 +2421,7 @@
       function refreshStreamQueue(pcx, pcz) {
         const rd = rdConfig;
         const needed = new Set();
+        const targets = new Map();
         const jobs = [];
         for (let dx = -rd.lod2; dx <= rd.lod2; dx++) {
           for (let dz = -rd.lod2; dz <= rd.lod2; dz++) {
@@ -1638,20 +2431,34 @@
             const key = cKey(cx, cz);
             needed.add(key);
             const targetLod = (rd.lod0 > 0 && dist <= rd.lod0 + 0.35) ? 0 : (rd.lod1 > rd.lod0 && dist <= rd.lod1 + 0.45) ? 1 : 2;
+            targets.set(key, targetLod);
             const cur = lodMeshes.get(key);
             if (!cur || cur.level !== targetLod) jobs.push({ cx, cz, targetLod, dist });
           }
         }
+        desiredTargets = targets;
         // Dispose far chunks outside render distance
         for (const key of Array.from(lodMeshes.keys())) {
-          if (!needed.has(key)) { disposeLOD(key); chunkMap.delete(key); }
+          if (!needed.has(key)) { disposeLOD(key); chunkMap.delete(key); dirtyBorderMeshes.delete(key); inFlightJobs.delete(key); }
         }
         jobs.sort((a, b) => a.dist - b.dist);
         streamQueue = jobs;
       }
 
+      const dirtyBorderMeshes = new Set();
+
+      function markLoadedLOD0NeighborsDirty(cx, cz) {
+        for (const [dx, dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+          const nk = cKey(cx + dx, cz + dz);
+          const cur = lodMeshes.get(nk);
+          if (cur && cur.level === 0 && chunkMap.has(nk)) dirtyBorderMeshes.add(nk);
+        }
+      }
+
       function processStreamBudget(maxLod0 = 2, maxFar = 6) {
         let d0 = 0, df = 0;
+        const syncBurst = maxFar > 10;
+        const useWorkers = terrainWorkerOk && !syncBurst;
         while (streamQueue.length > 0 && (d0 < maxLod0 || df < maxFar)) {
           const job = streamQueue[0];
           const key = cKey(job.cx, job.cz);
@@ -1660,16 +2467,71 @@
           if (job.targetLod === 0) {
             if (d0 >= maxLod0) break;
             streamQueue.shift();
-            if (!chunkMap.has(key)) chunkMap.set(key, generateChunkData(job.cx, job.cz));
-            rebuildLOD0Mesh(chunkMap.get(key));
+            if (!chunkMap.has(key)) {
+              if (useWorkers && dispatchWorkerJob('chunk', job.cx, job.cz, key)) {
+                d0++;
+                continue;
+              }
+              chunkMap.set(key, generateChunkData(job.cx, job.cz));
+              dirtyBorderMeshes.delete(key);
+              rebuildLOD0Mesh(chunkMap.get(key));
+              markLoadedLOD0NeighborsDirty(job.cx, job.cz);
+            } else {
+              dirtyBorderMeshes.delete(key);
+              rebuildLOD0Mesh(chunkMap.get(key));
+            }
             d0++;
           } else {
             if (df >= maxFar) break;
             streamQueue.shift();
+            dirtyBorderMeshes.delete(key);
+            if (useWorkers && dispatchWorkerJob(job.targetLod === 1 ? 'lod1' : 'lod2', job.cx, job.cz, key)) {
+              df++;
+              continue;
+            }
             if (chunkMap.has(key)) chunkMap.delete(key);
             if (job.targetLod === 1) buildLOD1Mesh(job.cx, job.cz);
             else buildLOD2Mesh(job.cx, job.cz);
             df++;
+          }
+        }
+        // Drain finished Web Worker chunks under a tight per-frame cap so streaming never drops to 0 FPS
+        if (!syncBurst) drainWorkerQueues(3, 12);
+        // Remesh previously loaded cardinal LOD 0 neighbors once adjacent chunks arrive
+        if (dirtyBorderMeshes.size > 0) {
+          let remeshed = 0;
+          const maxRemesh = syncBurst ? 12 : 3;
+          for (const nk of dirtyBorderMeshes) {
+            if (remeshed >= maxRemesh) break;
+            dirtyBorderMeshes.delete(nk);
+            const nc = chunkMap.get(nk);
+            const cur = lodMeshes.get(nk);
+            if (nc && cur && cur.level === 0) {
+              rebuildLOD0Mesh(nc);
+              remeshed++;
+            }
+          }
+        }
+        // Flush merged 4×4 LOD 0 region meshes (up to 8/frame during streaming, all on spawn burst)
+        if (dirtyLod0Regions.size > 0) {
+          let built0 = 0;
+          const maxReg0 = syncBurst ? 999 : 8;
+          for (const rk of dirtyLod0Regions) {
+            if (built0 >= maxReg0) break;
+            dirtyLod0Regions.delete(rk);
+            rebuildLod0RegionMesh(rk);
+            built0++;
+          }
+        }
+        // Flush merged 4×4 LOD 1/2 region meshes (up to 6/frame during streaming, all on spawn burst)
+        if (dirtyLodRegions.size > 0) {
+          let built = 0;
+          const maxReg = syncBurst ? 999 : 6;
+          for (const rk of dirtyLodRegions) {
+            if (built >= maxReg) break;
+            dirtyLodRegions.delete(rk);
+            rebuildLodRegionMesh(rk);
+            built++;
           }
         }
       }
@@ -1679,8 +2541,15 @@
         document.getElementById('seed-label').textContent = String(seed);
         blockEdits.clear(); torchFacing.clear(); waterQueue.length = 0;
         for (const key of Array.from(lodMeshes.keys())) disposeLOD(key);
+        disposeAllLodRegions();
         chunkMap.clear();
         streamQueue = [];
+        dirtyBorderMeshes.clear();
+        inFlightJobs.clear();
+        desiredTargets.clear();
+        readyChunkQueue.length = 0;
+        readyLodQueue.length = 0;
+        workerGenId++;
         lastPlayerCx = null; lastPlayerCz = null;
         // Pre-generate spawn ring immediately so opening frame is rich
         player.pos.set(2.5, 24, 2.5);
@@ -2165,10 +3034,10 @@
       }
       window.addEventListener('resize', resize);
 
-      let lastTime = 0, lodStatTimer = 0;
+      let lastTime = 0, lodStatTimer = 0, perfFrames = 0, perfAccum = 0;
       function animate(now) {
         requestAnimationFrame(animate);
-        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        const rawDt = Math.max(0.0001, (now - lastTime) / 1000); const dt = Math.min(0.05, rawDt);
         lastTime = now;
 
         // Infinite scrolling 2D cloud layer locked to world space above mountains
@@ -2260,6 +3129,16 @@
 
         skyDome.position.copy(camera.position);
         renderer.render(scene, camera);
+        perfFrames++;
+        perfAccum += rawDt;
+        if (perfAccum >= 0.5) {
+          const fps = Math.round(perfFrames / perfAccum);
+          const info = renderer.info.render;
+          const triK = info.triangles >= 1000 ? `${(info.triangles / 1000).toFixed(0)}k` : `${info.triangles}`;
+          const el = document.getElementById('perf-label');
+          if (el) el.textContent = `${fps} | DC ${info.calls} | ${triK}t`;
+          perfFrames = 0; perfAccum = 0;
+        }
       }
 
       window.onload = () => {
