@@ -1,0 +1,19 @@
+{
+  "name": "voxelcraft",
+  "version": "1.0.0",
+  "description": "Modular Minecraft-inspired 3D voxel sandbox built with Three.js ES modules",
+  "type": "module",
+  "scripts": {
+    "dev": "npx serve .",
+    "start": "python3 -m http.server 8000"
+  },
+  "keywords": [
+    "minecraft",
+    "voxel",
+    "threejs",
+    "webgl",
+    "sandbox",
+    "game"
+  ],
+  "license": "MIT"
+}

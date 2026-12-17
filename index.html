@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>VoxelCraft — 3D Block Sandbox</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./src/ui/styles.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+  </div>
+
+  <div id="underwater-overlay"></div>
+  <div id="crosshair"></div>
+
+  <div id="top-hud">
+    <div class="hud-pill">
+      <span class="stat"><span class="stat-label">XYZ</span> <span id="coords">0, 0, 0</span></span>
+      <span class="stat hide-sm"><span class="stat-label">TIME</span> <span id="time-label">Day</span></span>
+      <span class="stat"><span class="stat-label">LIGHT</span> <span id="light-label">10/10</span></span>
+      <span class="stat"><span class="stat-label">MODE</span> <span id="mode-label">Walk</span></span>
+    </div>
+    <div class="hud-actions">
+      <button id="btn-fly" class="icon-btn" title="Toggle Fly Mode (F)">Fly</button>
+      <button id="btn-time" class="icon-btn" title="Cycle Time of Day (T)">☀</button>
+      <button id="btn-touch" class="icon-btn" title="Toggle On-Screen Controls">Pad</button>
+      <button id="btn-mute" class="icon-btn" title="Mute / Unmute Audio (M)">🔊</button>
+      <button id="btn-pause" class="icon-btn" title="Menu (Esc)">☰</button>
+    </div>
+  </div>
+
+  <div id="block-toast">Grass Block</div>
+
+  <div id="touch-controls">
+    <div class="dpad">
+      <div></div>
+      <button class="touch-btn" data-move="forward">▲</button>
+      <div></div>
+      <button class="touch-btn" data-move="left">◀</button>
+      <button class="touch-btn" data-move="back">▼</button>
+      <button class="touch-btn" data-move="right">▶</button>
+      <div></div><div></div><div></div>
+    </div>
+    <div class="action-pad">
+      <div class="action-row">
+        <button class="action-btn" id="touch-jump">JUMP</button>
+        <button class="action-btn" id="touch-down" style="display:none;">DOWN</button>
+      </div>
+      <div class="action-row">
+        <button class="action-btn" id="touch-break">MINE</button>
+        <button class="action-btn" id="touch-place">PLACE</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="hotbar-wrap">
+    <div id="hotbar"></div>
+    <button id="inv-toggle-btn" title="Open Creative Inventory (I / E)">
+      <span>⊞</span>
+      <span>MORE</span>
+    </button>
+  </div>
+
+  <div id="menu-overlay" class="overlay">
+    <div class="panel">
+      <div class="game-title">VOXEL<span>CRAFT</span></div>
+      <div class="game-subtitle" id="menu-subtitle">Explore, mine, and build in a procedural 3D block world.</div>
+      <button id="btn-play" class="btn-primary">PLAY WORLD</button>
+      <div class="btn-row">
+        <button id="btn-new-world" class="btn-secondary">New World</button>
+        <button id="btn-reset-pos" class="btn-secondary">Respawn</button>
+      </div>
+      <div class="controls-grid">
+        <div class="ctrl-item"><span>Move</span><span class="kbd">W A S D</span></div>
+        <div class="ctrl-item"><span>Jump / Ascend</span><span class="kbd">Space</span></div>
+        <div class="ctrl-item"><span>Sprint / Sneak</span><span class="kbd">Ctrl / Shift</span></div>
+        <div class="ctrl-item"><span>Fly Mode</span><span class="kbd">F</span></div>
+        <div class="ctrl-item"><span>Mine / Break</span><span class="kbd">Left Click</span></div>
+        <div class="ctrl-item"><span>Place Block</span><span class="kbd">Right Click / P</span></div>
+        <div class="ctrl-item"><span>Creative UI</span><span class="kbd">I / E</span></div>
+        <div class="ctrl-item"><span>Time / Audio</span><span class="kbd">T / M</span></div>
+      </div>
+      <div class="hint-note">Click the sky or drag on canvas if mouse lock isn't active. Seed: <span id="seed-label">104729</span></div>
+    </div>
+  </div>
+
+  <div id="inventory-overlay" class="overlay hidden">
+    <div class="panel inv-panel">
+      <div class="inv-topbar">
+        <div class="inv-title-wrap">
+          <h2>CREATIVE</h2>
+          <span class="inv-badge">Inventory</span>
+        </div>
+        <div class="inv-search-wrap">
+          <span class="inv-search-icon">⌕</span>
+          <input id="inv-search" class="inv-search" type="text" placeholder="Search blocks..." autocomplete="off" />
+          <button id="inv-search-clear" class="inv-search-clear" type="button" title="Clear search">✕</button>
+        </div>
+        <button id="btn-close-inv" class="icon-btn" type="button" title="Close (E / Esc)">✕</button>
+      </div>
+      <div id="inv-tabs" class="inv-tabs"></div>
+      <div class="inv-body">
+        <div class="inv-grid-wrap">
+          <div id="inv-grid" class="inv-grid"></div>
+        </div>
+        <div class="inv-preview" id="inv-preview">
+          <canvas id="inv-preview-canvas" width="96" height="96"></canvas>
+          <div>
+            <div class="inv-preview-name" id="inv-preview-name">Grass Block</div>
+            <div class="inv-preview-cat" id="inv-preview-cat">Natural</div>
+            <div class="inv-props" id="inv-preview-props"></div>
+            <button id="inv-assign-btn" class="inv-assign-btn" type="button">Put in Slot 1</button>
+          </div>
+        </div>
+      </div>
+      <div class="inv-hotbar-section">
+        <div class="inv-hotbar-head">
+          <span><strong>Hotbar</strong> — drag a block onto a slot, click to assign, or hover &amp; press <strong>1–9</strong></span>
+          <button id="inv-reset-hotbar" class="inv-reset-btn" type="button">Reset Default</button>
+        </div>
+        <div id="inv-hotbar-row" class="inv-hotbar-row"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
