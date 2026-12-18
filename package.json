@@ -1,7 +1,7 @@
 {
   "name": "voxelcraft",
-  "version": "7.22.0",
-  "description": "Infinite 3D voxel sandbox built with Three.js r128 \u2014 3-tier LOD, 4x4 region batching, Web Workers, unified cross-chunk BFS lighting, AO-aware greedy meshing, caves & rivers, beach palms, spruce foothills, world-life flora, and building block pack (v7.22)",
+  "version": "7.23.0",
+  "description": "Infinite 3D voxel sandbox built with Three.js r128 \u2014 3-tier LOD, 4x4 region batching, Web Workers, continuous biome height blending, estuary rivers, slope-aware cliffs, pure-image Minecraft-style title/pause menus, 100-chunk pre-generator, dry-land spawn, and toggleable WebGL shaders (v7.23)",
   "type": "module",
   "scripts": {
     "dev": "npx serve .",

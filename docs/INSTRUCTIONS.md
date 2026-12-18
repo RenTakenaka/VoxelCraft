@@ -1,8 +1,8 @@
-# VoxelCraft v7.22 — Setup & GitHub Instructions
+# VoxelCraft v7.23 — Setup & GitHub Instructions
 
 ## Folder Structure
 
-- `index.html` — Standalone playable **VoxelCraft v7.22** build (includes all textures, shaders, worldgen, Web Workers, and building pack).
+- `index.html` — Standalone playable **VoxelCraft v7.23** build (includes all textures, shaders, worldgen, Web Workers, and building pack).
 - `assets/voxelcraft/textures/block/` — Procedural 16×16 tile modules (`0..45`, 16×4 atlas = 64 slots) plus `atlas.js`.
 - `assets/voxelcraft/models/block/` — Block geometry builders (`cube.js`, `torch.js`, `cross_flora.js`, `flat_pebbles.js`, `flowing_water.js`).
 - `assets/voxelcraft/shaders/` — GLSL vertex/fragment shaders (`voxel.glsl.js`, `skybox.glsl.js`).
@@ -27,7 +27,7 @@ From inside the extracted repository folder:
 ```bash
 git init
 git add .
-git commit -m "Release VoxelCraft v7.22 (building pack, 16x4 atlas, world-life, caves & rivers)"
+git commit -m "Release VoxelCraft v7.23 (building pack, 16x4 atlas, world-life, caves & rivers)"
 git branch -M main
 git remote add origin https://github.com/<your-username>/<your-repo>.git
 git push -u origin main
@@ -38,7 +38,7 @@ If you are updating an existing repository clone:
 ```bash
 git status
 git add .
-git commit -m "Update VoxelCraft to v7.22"
+git commit -m "Update VoxelCraft to v7.23"
 git push
 ```
 
