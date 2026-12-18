@@ -923,6 +923,8 @@
       <div class="rd-slider-wrap hide-sm" title="Render Distance (5–32 chunks)"><span id="hud-rd-val">CH: 12</span><input id="hud-rd-slider" type="range" min="5" max="32" step="1" value="12" /></div>
       <div class="rd-slider-wrap hide-sm" title="Full-Detail LOD 0 Radius (0–32 chunks)"><span id="hud-lod-val">LOD: 6</span><input id="hud-lod-slider" type="range" min="0" max="32" step="1" value="6" /></div>
       <button id="btn-fly" class="icon-btn" title="Toggle Fly Mode (F)">Fly</button>
+      <button id="btn-cam" class="icon-btn" title="Cycle Camera Angle (F5)">1st</button>
+      <button id="btn-chat" class="icon-btn" title="Open Chat (Enter / /)">Chat</button>
       <button id="btn-time" class="icon-btn" title="Cycle Time of Day (T)">☀</button>
       <button id="btn-touch" class="icon-btn" title="Toggle On-Screen Controls">Pad</button>
       <button id="btn-mute" class="icon-btn" title="Mute / Unmute Audio (M)">🔊</button>
@@ -980,7 +982,7 @@
           <button id="mc-btn-access" class="mc-btn mc-icon-btn" type="button" title="Accessibility Settings">♿</button>
         </div>
       </div>
-      <div class="mc-footer-left">VoxelCraft 7.26 (Web)</div>
+      <div class="mc-footer-left">VoxelCraft 7.29 (Web)</div>
       <div class="mc-footer-right">Fan-made Voxel Sandbox</div>
     </div>
 
@@ -1008,10 +1010,11 @@
         <div class="mc-world-thumb" aria-hidden="true"></div>
         <div class="mc-world-meta">
           <div class="mc-world-name">Survival Sandbox</div>
-          <div class="mc-world-sub">Creative Mode · Seed: <span id="seed-label">104729</span> · v7.23 Terrain</div>
+          <div class="mc-world-sub">Creative Mode · <span id="world-type-label">Default</span> · Seed: <span id="seed-label">104729</span> · v7.29</div>
         </div>
       </div>
       <div class="mc-btn-stack">
+        <button id="btn-world-type" class="mc-btn" type="button">World Type: Default</button>
         <div class="mc-btn-row">
           <button id="mc-sp-play" class="mc-btn" type="button">Play World</button>
           <button id="btn-new-world" class="mc-btn" type="button">Create New World</button>
@@ -1035,7 +1038,10 @@
         <div id="mp-status" class="mc-mp-status">Offline — host a world or enter a friend's join code</div>
       </div>
       <div class="mc-btn-stack">
-        <button id="mp-btn-world-mode" class="mc-btn" type="button">Host World: New Random</button>
+        <div class="mc-btn-row">
+          <button id="mp-btn-world-mode" class="mc-btn" type="button">Host World: New Random</button>
+          <button id="mp-btn-world-type" class="mc-btn" type="button">World Type: Default</button>
+        </div>
         <div class="mc-btn-row">
           <button id="mp-btn-host" class="mc-btn" type="button">Host World</button>
           <button id="mp-btn-join" class="mc-btn" type="button">Join World</button>
@@ -3095,6 +3101,8 @@
       // 5. MINECRAFT 1.12.1-STYLE BIOME & 3D DENSITY GENERATOR
       // ============================================================
       let worldSeed = 104729;
+      let worldType = 'default'; // 'default' | 'superflat'
+      let pendingWorldType = 'default';
 
       const BIOME_COLORS = {
         Ocean:     [0.19, 0.43, 0.72],
@@ -3210,6 +3218,24 @@
 
       function generateChunkData(cx, cz, skipLight = false) {
         const voxels = new Uint8Array(CHUNK_SIZE * WORLD_Y * CHUNK_SIZE);
+        if (worldType === 'superflat') {
+          for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+            for (let lz = 0; lz < CHUNK_SIZE; lz++) {
+              voxels[localIdx(lx, 0, lz)] = BLOCK.BEDROCK;
+              voxels[localIdx(lx, 1, lz)] = BLOCK.DIRT;
+              voxels[localIdx(lx, 2, lz)] = BLOCK.DIRT;
+              voxels[localIdx(lx, 3, lz)] = BLOCK.GRASS;
+            }
+          }
+          const chunk = {
+            cx, cz, voxels, maxY: 3,
+            skyLight: new Uint8Array(CHUNK_SIZE * WORLD_Y * CHUNK_SIZE),
+            blockLight: new Uint8Array(CHUNK_SIZE * WORLD_Y * CHUNK_SIZE),
+            torches: [], flora: [], _lit: !skipLight,
+          };
+          if (!skipLight) computeChunkLighting(chunk);
+          return chunk;
+        }
         const x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE;
 
         // 1. Fill coarse 3D density grid
@@ -4519,6 +4545,7 @@
         const NX = 5, NY = 25, NZ = 5;
         const densityGrid = new Float32Array(NX * NY * NZ);
         let worldSeed = 1;
+        let worldType = 'default';
         const localIdx = (lx, y, lz) => lx + ((lz + (y << 4)) << 4);
         ${hash2.toString()}
         ${hash3.toString()}
@@ -4532,6 +4559,17 @@
 
         function genChunk(cx, cz) {
           const voxels = new Uint8Array(CHUNK_SIZE * WORLD_Y * CHUNK_SIZE);
+          if (worldType === 'superflat') {
+            for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+              for (let lz = 0; lz < CHUNK_SIZE; lz++) {
+                voxels[localIdx(lx, 0, lz)] = BLOCK.BEDROCK;
+                voxels[localIdx(lx, 1, lz)] = BLOCK.DIRT;
+                voxels[localIdx(lx, 2, lz)] = BLOCK.DIRT;
+                voxels[localIdx(lx, 3, lz)] = BLOCK.GRASS;
+              }
+            }
+            return { voxels, maxY: 3 };
+          }
           const x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE;
           for (let gx = 0; gx < NX; gx++) {
             const wx = x0 + gx * 4;
@@ -4755,6 +4793,13 @@
         function genLOD1(cx, cz) {
           const pos = [], col = [], idx = [];
           const x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE, step = 4;
+          if (worldType === 'superflat') {
+            const yTop = 4.0, s = CHUNK_SIZE;
+            pos.push(x0,yTop,z0+s, x0+s,yTop,z0+s, x0+s,yTop,z0, x0,yTop,z0);
+            for (let i = 0; i < 4; i++) col.push(0.35, 0.62, 0.24);
+            idx.push(0, 1, 2, 0, 2, 3);
+            return { pos: new Float32Array(pos), col: new Float32Array(col), idx: new Uint32Array(idx) };
+          }
           const pushQ = (a, b, c, d, color, shade) => {
             const base = pos.length / 3;
             pos.push(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2], d[0],d[1],d[2]);
@@ -4790,6 +4835,13 @@
         function genLOD2(cx, cz) {
           const seg = 4, step = CHUNK_SIZE / seg, x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE;
           const pos = [], col = [], idx = [];
+          if (worldType === 'superflat') {
+            const yTop = 4.0, s = CHUNK_SIZE;
+            pos.push(x0,yTop,z0+s, x0+s,yTop,z0+s, x0+s,yTop,z0, x0,yTop,z0);
+            for (let i = 0; i < 4; i++) col.push(0.35, 0.62, 0.24);
+            idx.push(0, 1, 2, 0, 2, 3);
+            return { pos: new Float32Array(pos), col: new Float32Array(col), idx: new Uint32Array(idx) };
+          }
           for (let gz = 0; gz <= seg; gz++) {
             for (let gx = 0; gx <= seg; gx++) {
               const wx = x0 + gx * step, wz = z0 + gz * step;
@@ -4809,8 +4861,9 @@
         }
 
         self.onmessage = (e) => {
-          const { type, genId, seed, cx, cz, key } = e.data;
+          const { type, genId, seed, cx, cz, key, worldType: wt } = e.data;
           worldSeed = seed;
+          worldType = wt || 'default';
           if (type === 'chunk') {
             const { voxels, maxY } = genChunk(cx, cz);
             self.postMessage({ type, genId, cx, cz, key, voxels: voxels.buffer, maxY }, [voxels.buffer]);
@@ -4909,7 +4962,7 @@
         inFlightJobs.add(key);
         const w = terrainWorkers[terrainWorkerRR % terrainWorkers.length];
         terrainWorkerRR++;
-        w.postMessage({ type, genId: workerGenId, seed: worldSeed, cx, cz, key });
+        w.postMessage({ type, genId: workerGenId, seed: worldSeed, cx, cz, key, worldType });
         return true;
       }
 
@@ -5141,6 +5194,12 @@
       };
 
       function respawnPlayer() {
+        if (worldType === 'superflat') {
+          player.pos.set(2.5, 4.02, 2.5);
+          player.vel.set(0, 0, 0);
+          player.yaw = -2.4; player.pitch = -0.12;
+          return;
+        }
         const baseX = 2, baseZ = 2;
         const isSafeGround = (bid) => (
           BLOCK_DEFS[bid].solid &&
@@ -5285,8 +5344,31 @@
       const mpCodeInput = document.getElementById('mp-code');
       const mpStatusEl = document.getElementById('mp-status');
       let mpHostNewWorld = true;
+      const spWorldTypeBtn = document.getElementById('btn-world-type');
+      const mpWorldTypeBtn = document.getElementById('mp-btn-world-type');
       const mpWorldModeBtn = document.getElementById('mp-btn-world-mode');
       const mpHostBtn = document.getElementById('mp-btn-host');
+      function updateWorldTypeButtons() {
+        const label = pendingWorldType === 'superflat' ? 'Superflat' : 'Default';
+        if (spWorldTypeBtn) spWorldTypeBtn.textContent = `World Type: ${label}`;
+        if (mpWorldTypeBtn) {
+          mpWorldTypeBtn.textContent = mpHostNewWorld
+            ? `World Type: ${label}`
+            : `World Type: ${worldType === 'superflat' ? 'Superflat' : 'Default'}`;
+          mpWorldTypeBtn.disabled = !mpHostNewWorld;
+        }
+        const wtLbl = document.getElementById('world-type-label');
+        if (wtLbl) wtLbl.textContent = worldType === 'superflat' ? 'Superflat' : 'Default';
+      }
+      function togglePendingWorldType() {
+        pendingWorldType = pendingWorldType === 'superflat' ? 'default' : 'superflat';
+        updateWorldTypeButtons();
+      }
+      if (spWorldTypeBtn) spWorldTypeBtn.addEventListener('click', togglePendingWorldType);
+      if (mpWorldTypeBtn) mpWorldTypeBtn.addEventListener('click', () => {
+        if (!mpHostNewWorld) return;
+        togglePendingWorldType();
+      });
       function updateMpWorldModeBtn() {
         const hasExisting = worldPregenned;
         if (!hasExisting && !mpHostNewWorld) mpHostNewWorld = true;
@@ -5296,6 +5378,7 @@
         mpWorldModeBtn.title = hasExisting
           ? 'Switch between generating a brand-new random seed or hosting your current world'
           : 'Generate a brand-new random seed when hosting (open a world first to share an existing one)';
+        updateWorldTypeButtons();
       }
       mpWorldModeBtn.addEventListener('click', () => {
         if (!worldPregenned) {
@@ -5343,7 +5426,7 @@
       }
       function updateMpHud() {
         mpHudPill.classList.toggle('visible', mpState.connected);
-        mpChatWrap.classList.toggle('visible', mpState.connected);
+        mpChatWrap.classList.toggle('visible', !isMenuOpen);
         mpLeaveBtn.disabled = !mpState.connected;
         mpInviteBtn.disabled = !mpState.connected || !mpState.code;
         if (mpState.connected) {
@@ -5381,15 +5464,59 @@
           }
         }
       }
+      function runChatCommand(cmdText) {
+        const parts = cmdText.slice(1).trim().split(/\s+/);
+        const cmd = (parts[0] || '').toLowerCase();
+        if (cmd === 'help') {
+          addMpChat('', 'Commands: /help /seed /cam /fly /respawn /time <day|sunset|night|sunrise> /tp <x> <y> <z>', true);
+        } else if (cmd === 'seed') {
+          addMpChat('', `World seed: ${worldSeed}`, true);
+        } else if (cmd === 'cam') {
+          cycleCameraMode();
+        } else if (cmd === 'fly') {
+          toggleFly();
+          addMpChat('', `Fly mode: ${player.flying ? 'ON' : 'OFF'}`, true);
+        } else if (cmd === 'respawn') {
+          respawnPlayer();
+          addMpChat('', 'Respawned on dry land', true);
+        } else if (cmd === 'time') {
+          const arg = (parts[1] || '').toLowerCase();
+          const map = { day: 0, sunset: 1, night: 2, sunrise: 3, dawn: 3, noon: 0 };
+          if (arg in map) {
+            timePresetIdx = map[arg]; worldTime = TIME_PRESETS[timePresetIdx].t;
+            document.getElementById('btn-time').textContent = TIME_PRESETS[timePresetIdx].icon;
+            addMpChat('', `Time set to ${arg}`, true);
+          } else {
+            addMpChat('', 'Usage: /time <day|sunset|night|sunrise>', true);
+          }
+        } else if (cmd === 'tp' && parts.length >= 4) {
+          const tx = Number(parts[1]), ty = Number(parts[2]), tz = Number(parts[3]);
+          if (Number.isFinite(tx) && Number.isFinite(ty) && Number.isFinite(tz)) {
+            player.pos.set(tx, Math.max(2, Math.min(WORLD_Y - 2, ty)), tz);
+            player.vel.set(0, 0, 0);
+            addMpChat('', `Teleported to ${Math.floor(tx)}, ${Math.floor(ty)}, ${Math.floor(tz)}`, true);
+          } else {
+            addMpChat('', 'Usage: /tp <x> <y> <z>', true);
+          }
+        } else {
+          addMpChat('', `Unknown command "/${cmd}" — try /help`, true);
+        }
+      }
       function sendMpChat() {
         const text = mpChatInput.value.trim().slice(0, 140);
         closeMpChat();
-        if (!text || !mpState.connected) return;
+        if (!text) return;
+        if (text.startsWith('/')) { runChatCommand(text); return; }
+        const senderName = mpState.connected ? mpState.name : (mpNameInput.value.trim() || 'Player');
+        if (!mpState.connected) {
+          addMpChat(senderName, text, false);
+          return;
+        }
         if (mpState.isHost) {
-          addMpChat(mpState.name, text, false);
-          broadcastFromHost({ type: 'chat', name: mpState.name, text });
+          addMpChat(senderName, text, false);
+          broadcastFromHost({ type: 'chat', name: senderName, text });
         } else if (mpState.hostConn && mpState.hostConn.open) {
-          try { mpState.hostConn.send({ type: 'chat', name: mpState.name, text }); } catch (_) {}
+          try { mpState.hostConn.send({ type: 'chat', name: senderName, text }); } catch (_) {}
         }
       }
       function makeNameSprite(label) {
@@ -5411,94 +5538,109 @@
         sp.position.set(0, 2.25, 0);
         return sp;
       }
-      function _mkPixelTex(drawFn, w = 16, h = 16) {
-        const c = document.createElement('canvas'); c.width = w; c.height = h;
+      // Embedded 64x64 Minecraft Player Skin (Robot) used for all players
+      const DEFAULT_PLAYER_SKIN_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAGKUlEQVR4AeybQWhcRRjHZ5+U9lASIQZbPEii4EGRgHgS4ikXvXiR4MVaxOhBoqANhKCXEhaqgnhMLlFBCHoTPRjoTTCHHhShCDFBUFpJAyZ4UES2+3vwX75O582817fZ3Xa38OP75vu+mffmm5n3Zt+kmUv829zcbMVoNputGInm++5OJqDMHR4dHbkQZer2O6YrCRgbG3Mh+t25MtdPJuDw8NDFKHORQY5JJuDg4MDFUOcmJiacRfZBl8kEDHoH6t5fMgGhh1vI5t+IYnz7oJWTCQg93Kxt0DpU9X4y/x2/trbWAt7tSI1kkZyamsrfALrw+Pi4g5mZGTfTxm/fL6tev2Q2OTnpRNFNfP7djy5EUbzaKyOL2uiVPbkEuJFT/x26EPjudrLt7W0HOzs7hX3558S423ntK4cE6UUVaIs2xdbWlguBv6iNXtmz6elpB6zboosy+teePduZBdKL4mmLNsXc3JwTi1823eJLTffFYtMtn36lqIme2TN2eamrMepPn3+uMwOkp+rRNjDSYuPVptv4pune2Gi6tZNfp5o4dn/GaKWuwgwIkapH26CZ4Et8qTaO25/PAEZJ2AuyBead/+Lzsy4EPmJsHbVTVtq6vdD9a2QLCwsNCx0CG0hHRXt/0BDLy8sNoTaox8iGwOe3zV5DtNttERNDsZIPP/FU69Enn8m5/6FHkvX9toOvQf2oUbBflj0ltQ9IxVX1K7nU+//kg51n0wMTZzBVIpiASi30Ofi+f//M305/X//F3Ti4XvlugglgmgKtsQVG39vbo1iJ/f19B5UqlQjW84VQzYDTZx5zdzQDtJYkme56WqOz17eSOO3n0X24qRi05fs1pbmu2kbSNtJCXcUj33/9BSeW3jznbCz1iY+RvwZpyKK1a21Wt/5Y43eDL1tZ/cS9c+nTHHR4+cKHDtAh5o91cnZl3i3NzsdCkj4lW5KBkI6kbMEmsKcukK2uLLqPls7loMNnH7zrAB1i/tgFzr51zf2wH4tI+xbefi8fDAYEnQFBB5XtAGHDB8SmrnDbRogHDA8uQA+BD/DFLnD58avu6o3LsZBbfBo5a1z7+GI+GAwIOgOCDirbAcKGD4i1bYX04FsgFHgnNpIEZesSCzaesoWk++Xd3V0HIZ9tK6TXfgiyznw0kr7041T241TGH7pp38abBXx7mXLthyDrzK5BynYdshYBGz6oEq9kSJIU6UjKFmwCeyoJtR+CrDO7BinbdchaBGz4oEo8ybOQPJXPL15wSxcv5W8w7ECi5aecTADrxkdrzLerXNavOEnV96X8viQu1oET2amYu5TvlocgW17gwlCqhT4F8X1Ce39+B1BGYkMve1udBNBx9v2Azt4fGWqI5EDI120bP3ZoUxId+Epl9/6UsYPVKcfofA/gd33793j+W186Ur/zq8j5+flGiKI2QrHYiP/t5yuN369825BEFzs/fZ/b//rj1zwGCfIjY53H15kBFIaRUQKGcdRtn0czwGZjGPXRDBjGUbd9Hs0Am41h1EczYBhH3fZ5NANsNoZRH82Ae23Uq/an6zOg/U2h1v8fWF9fb1k489f5P7JqB1PxXU8AF+QTNaADOqCXQX+MQSxfffjCI7B1k2NJQDdvkG98fOvjOx90s23aOpYE8C0RuADo+yLfGymnIA6IYwZw9j+wM4AzeAtTnXN+QAf7NwbE6gwf3UfTH9lqtdyqObzlPIF41UeSpDrUngGcvvjYkxnfR9n669x8N+rWTkDoqEsnM/iAExpAB+snIRYlB4kdafFtdZNQOwF2iqIDR2GADkxdQAd8gE5CSA6g+0dbtoxOjBJIue8J4IDER0dcvl1l6ycJJAfQOUMkOYDNltGJwQeU+56AujdAUjjbB3QlB+mXQ7a616+9BFiTPlqzvl1l66cDvCkAvdfUTgBrkvUL6KA1ig74AB2sX0mRVHKQ2JAW31Y3YbUTwJpkrQI6sD4BHfABOuADdBIjOOvnzF8Jwi5d0truiYegP4LdOPP324yVa8+AUOM8vIDtMIRiZGOfz9E3Eht7/zJ7fmKIpU4dup4AOmz3/uzpsdmbJDkgG3/vK529P/t+lZF01kp0xaDX4SYAAAD//9oWAfUAAAAGSURBVAMAJ6mqN7F7a2oAAAAASUVORK5CYII=';
+      const _playerSkinImg = new Image();
+      let _playerSkinMatsCache = null;
+      _playerSkinImg.onload = () => {
+        _playerSkinMatsCache = _buildSkinMatsFromImg(_playerSkinImg);
+        if (typeof selfAvatar !== 'undefined' && selfAvatar) _applySkinMatsToPeer(selfAvatar, _playerSkinMatsCache);
+        if (typeof mpState !== 'undefined' && mpState.peers) {
+          for (const p of mpState.peers.values()) _applySkinMatsToPeer(p, _playerSkinMatsCache);
+        }
+      };
+      _playerSkinImg.src = DEFAULT_PLAYER_SKIN_URI;
+
+      function _sliceSkinFace(img, sx, sy, sw, sh, flipX = false) {
+        const c = document.createElement('canvas'); c.width = sw; c.height = sh;
         const ctx = c.getContext('2d');
-        drawFn(ctx);
+        ctx.imageSmoothingEnabled = false;
+        if (flipX) {
+          ctx.translate(sw, 0); ctx.scale(-1, 1);
+        }
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
         const t = new THREE.CanvasTexture(c);
         t.magFilter = THREE.NearestFilter;
         t.minFilter = THREE.NearestFilter;
         t.generateMipmaps = false;
-        return t;
+        return new THREE.MeshLambertMaterial({ map: t });
       }
-      function _hexRgb(hex) {
-        return [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
-      }
-      function makeMedievalSkinMats(colorHex) {
-        const [tr, tg, tb] = _hexRgb(colorHex || 0x22b8cf);
-        const tint = (f) => `rgb(${Math.min(255, Math.max(0, tr * f)) | 0},${Math.min(255, Math.max(0, tg * f)) | 0},${Math.min(255, Math.max(0, tb * f)) | 0})`;
-        // Classic Minecraft Steve-style Head (8x8)
-        const faceTex = _mkPixelTex((ctx) => {
-          ctx.fillStyle = '#b98761'; ctx.fillRect(0, 0, 8, 8);
-          ctx.fillStyle = '#47301e'; ctx.fillRect(0, 0, 8, 2); // Hair top
-          ctx.fillRect(0, 2, 1, 1); ctx.fillRect(7, 2, 1, 1); // Sideburns
-          // Classic eyes
-          ctx.fillStyle = '#f8fafc'; ctx.fillRect(1, 4, 1, 1); ctx.fillRect(6, 4, 1, 1);
-          ctx.fillStyle = '#4338ca'; ctx.fillRect(2, 4, 1, 1); ctx.fillRect(5, 4, 1, 1);
-          // Nose & jawline/beard
-          ctx.fillStyle = '#9c6c4a'; ctx.fillRect(3, 5, 2, 1);
-          ctx.fillStyle = '#6c4328'; ctx.fillRect(2, 6, 4, 1); ctx.fillRect(3, 7, 2, 1);
-          ctx.fillStyle = '#8b5d3b'; ctx.fillRect(2, 7, 1, 1); ctx.fillRect(5, 7, 1, 1);
-        }, 8, 8);
-        const hairTex = _mkPixelTex((ctx) => {
-          ctx.fillStyle = '#47301e'; ctx.fillRect(0, 0, 8, 8);
-          ctx.fillStyle = '#3a2617'; ctx.fillRect(1, 2, 2, 2); ctx.fillRect(5, 5, 2, 2);
-          ctx.fillStyle = '#563a24'; ctx.fillRect(3, 1, 2, 1); ctx.fillRect(2, 6, 2, 1);
-        }, 8, 8);
-        const sideTex = _mkPixelTex((ctx) => {
-          ctx.fillStyle = '#b98761'; ctx.fillRect(0, 0, 8, 8);
-          ctx.fillStyle = '#47301e'; ctx.fillRect(0, 0, 8, 3);
-          ctx.fillRect(3, 3, 5, 1); ctx.fillRect(5, 4, 3, 1);
-        }, 8, 8);
-        // Classic short-sleeve shirt torso (8x12)
-        const torsoTex = _mkPixelTex((ctx) => {
-          for (let y = 0; y < 12; y++) for (let x = 0; x < 8; x++) {
-            const n = ((x + y) % 2 === 0 ? 0.04 : -0.04) + (hash2(x, y, 712) - 0.5) * 0.1;
-            ctx.fillStyle = tint(0.95 + n);
-            ctx.fillRect(x, y, 1, 1);
-          }
-          ctx.fillStyle = '#b98761'; ctx.fillRect(2, 0, 4, 1); ctx.fillRect(3, 1, 2, 1); // Neck V
-          ctx.fillStyle = tint(0.75); ctx.fillRect(0, 10, 8, 2); // Lower shirt hem shadow
-        }, 8, 12);
-        const torsoSideTex = _mkPixelTex((ctx) => {
-          for (let y = 0; y < 12; y++) for (let x = 0; x < 4; x++) {
-            ctx.fillStyle = tint(0.88 + (hash2(x, y, 715) - 0.5) * 0.1);
-            ctx.fillRect(x, y, 1, 1);
-          }
-        }, 4, 12);
-        // Classic short-sleeve arm (4x12)
-        const armTex = _mkPixelTex((ctx) => {
-          for (let y = 0; y < 12; y++) for (let x = 0; x < 4; x++) {
-            const n = (hash2(x, y, 713) - 0.5) * 14;
-            ctx.fillStyle = y < 4
-              ? tint(0.95 + n * 0.005)
-              : `rgb(${(185 + n) | 0},${(135 + n * 0.8) | 0},${(97 + n * 0.6) | 0})`;
-            ctx.fillRect(x, y, 1, 1);
-          }
-          ctx.fillStyle = '#9c6c4a'; ctx.fillRect(1, 10, 2, 1);
-        }, 4, 12);
-        // Classic indigo trousers + gray shoes (4x12)
-        const legTex = _mkPixelTex((ctx) => {
-          for (let y = 0; y < 12; y++) for (let x = 0; x < 4; x++) {
-            const n = (hash2(x, y, 714) - 0.5) * 10;
-            ctx.fillStyle = y < 10
-              ? `rgb(${(66 + n) | 0},${(62 + n) | 0},${(152 + n) | 0})`
-              : `rgb(${(108 + n) | 0},${(108 + n) | 0},${(112 + n) | 0})`;
-            ctx.fillRect(x, y, 1, 1);
-          }
-          ctx.fillStyle = '#2f2b75'; ctx.fillRect(1, 7, 2, 1);
-        }, 4, 12);
-        const mHair = new THREE.MeshLambertMaterial({ map: hairTex });
-        const mSide = new THREE.MeshLambertMaterial({ map: sideTex });
-        const mFace = new THREE.MeshLambertMaterial({ map: faceTex });
-        const mSkin = new THREE.MeshLambertMaterial({ color: 0xb98761 });
-        const mTorso = new THREE.MeshLambertMaterial({ map: torsoTex });
-        const mTorsoSide = new THREE.MeshLambertMaterial({ map: torsoSideTex });
+      function _buildSkinMatsFromImg(img) {
+        // Standard 64x64 Minecraft 1.8+ skin UV layout -> BoxGeometry order [+x, -x, +y, -y, +z(back), -z(front)]
         return {
-          headMats: [mSide, mSide, mHair, mSkin, mHair, mFace],
-          torsoMats: [mTorsoSide, mTorsoSide, mTorsoSide, mTorsoSide, mTorso, mTorso],
-          armMat: new THREE.MeshLambertMaterial({ map: armTex }),
-          legMat: new THREE.MeshLambertMaterial({ map: legTex }),
+          headMats: [
+            _sliceSkinFace(img, 0, 8, 8, 8),   // +x right
+            _sliceSkinFace(img, 16, 8, 8, 8),  // -x left
+            _sliceSkinFace(img, 8, 0, 8, 8),   // +y top
+            _sliceSkinFace(img, 16, 0, 8, 8),  // -y bottom
+            _sliceSkinFace(img, 24, 8, 8, 8),  // +z back
+            _sliceSkinFace(img, 8, 8, 8, 8),   // -z front
+          ],
+          torsoMats: [
+            _sliceSkinFace(img, 16, 20, 4, 12),
+            _sliceSkinFace(img, 28, 20, 4, 12),
+            _sliceSkinFace(img, 20, 16, 8, 4),
+            _sliceSkinFace(img, 28, 16, 8, 4),
+            _sliceSkinFace(img, 32, 20, 8, 12),
+            _sliceSkinFace(img, 20, 20, 8, 12),
+          ],
+          armRMats: [
+            _sliceSkinFace(img, 40, 20, 4, 12),
+            _sliceSkinFace(img, 48, 20, 4, 12),
+            _sliceSkinFace(img, 44, 16, 4, 4),
+            _sliceSkinFace(img, 48, 16, 4, 4),
+            _sliceSkinFace(img, 52, 20, 4, 12),
+            _sliceSkinFace(img, 44, 20, 4, 12),
+          ],
+          armLMats: [
+            _sliceSkinFace(img, 32, 52, 4, 12),
+            _sliceSkinFace(img, 40, 52, 4, 12),
+            _sliceSkinFace(img, 36, 48, 4, 4),
+            _sliceSkinFace(img, 40, 48, 4, 4),
+            _sliceSkinFace(img, 44, 52, 4, 12),
+            _sliceSkinFace(img, 36, 52, 4, 12),
+          ],
+          legRMats: [
+            _sliceSkinFace(img, 0, 20, 4, 12),
+            _sliceSkinFace(img, 8, 20, 4, 12),
+            _sliceSkinFace(img, 4, 16, 4, 4),
+            _sliceSkinFace(img, 8, 16, 4, 4),
+            _sliceSkinFace(img, 12, 20, 4, 12),
+            _sliceSkinFace(img, 4, 20, 4, 12),
+          ],
+          legLMats: [
+            _sliceSkinFace(img, 16, 52, 4, 12),
+            _sliceSkinFace(img, 24, 52, 4, 12),
+            _sliceSkinFace(img, 20, 48, 4, 4),
+            _sliceSkinFace(img, 24, 48, 4, 4),
+            _sliceSkinFace(img, 28, 52, 4, 12),
+            _sliceSkinFace(img, 20, 52, 4, 12),
+          ],
+        };
+      }
+      function _applySkinMatsToPeer(peerObj, mats) {
+        if (!peerObj || !mats) return;
+        peerObj.head.children[0].material = mats.headMats;
+        peerObj.body.material = mats.torsoMats;
+        peerObj.armL.children[0].material = mats.armLMats;
+        peerObj.armR.children[0].material = mats.armRMats;
+        peerObj.legL.children[0].material = mats.legLMats;
+        peerObj.legR.children[0].material = mats.legRMats;
+      }
+      function makeMedievalSkinMats() {
+        if (_playerSkinMatsCache) return _playerSkinMatsCache;
+        if (_playerSkinImg.complete && _playerSkinImg.naturalWidth > 0) {
+          _playerSkinMatsCache = _buildSkinMatsFromImg(_playerSkinImg);
+          return _playerSkinMatsCache;
+        }
+        const fb = new THREE.MeshLambertMaterial({ color: 0x9aa0a6 });
+        return {
+          headMats: [fb, fb, fb, fb, fb, fb],
+          torsoMats: [fb, fb, fb, fb, fb, fb],
+          armRMats: [fb, fb, fb, fb, fb, fb],
+          armLMats: [fb, fb, fb, fb, fb, fb],
+          legRMats: [fb, fb, fb, fb, fb, fb],
+          legLMats: [fb, fb, fb, fb, fb, fb],
         };
       }
       function updatePeerHeldBlock(peer, blockId) {
@@ -5534,7 +5676,7 @@
         peer.armR.add(mesh);
         peer.heldMesh = mesh;
       }
-      function createPeerAvatar(info) {
+      function createPeerAvatar(info, hideTag = false) {
         // Exact Minecraft Steve proportions (1.80 blocks tall: feet at y=0, top of head at y=1.80)
         const g = new THREE.Group();
         const mats = makeMedievalSkinMats(info.color || 0x22b8cf);
@@ -5549,27 +5691,30 @@
         body.position.set(0, 1.0125, 0);
         // Arms pivot at shoulders (y = 1.35, x = +-0.3375)
         const armL = new THREE.Group(); armL.position.set(-0.3375, 1.35, 0);
-        const armLMesh = new THREE.Mesh(new THREE.BoxGeometry(0.225, 0.675, 0.225), mats.armMat);
+        const armLMesh = new THREE.Mesh(new THREE.BoxGeometry(0.225, 0.675, 0.225), mats.armLMats);
         armLMesh.position.set(0, -0.3375, 0); armL.add(armLMesh);
         const armR = new THREE.Group(); armR.position.set(0.3375, 1.35, 0);
-        const armRMesh = new THREE.Mesh(new THREE.BoxGeometry(0.225, 0.675, 0.225), mats.armMat);
+        const armRMesh = new THREE.Mesh(new THREE.BoxGeometry(0.225, 0.675, 0.225), mats.armRMats);
         armRMesh.position.set(0, -0.3375, 0); armR.add(armRMesh);
         // Legs pivot at hips (y = 0.675, x = +-0.1125 -> feet sit flush at y = 0.00!)
         const legL = new THREE.Group(); legL.position.set(-0.1125, 0.675, 0);
-        const legLMesh = new THREE.Mesh(new THREE.BoxGeometry(0.225, 0.675, 0.225), mats.legMat);
+        const legLMesh = new THREE.Mesh(new THREE.BoxGeometry(0.225, 0.675, 0.225), mats.legLMats);
         legLMesh.position.set(0, -0.3375, 0); legL.add(legLMesh);
         const legR = new THREE.Group(); legR.position.set(0.1125, 0.675, 0);
-        const legRMesh = new THREE.Mesh(new THREE.BoxGeometry(0.225, 0.675, 0.225), mats.legMat);
+        const legRMesh = new THREE.Mesh(new THREE.BoxGeometry(0.225, 0.675, 0.225), mats.legRMats);
         legRMesh.position.set(0, -0.3375, 0); legR.add(legRMesh);
 
-        const tag = makeNameSprite(info.name || 'Builder');
-        tag.scale.set(1.65, 0.31, 1);
-        tag.position.set(0, 2.12, 0);
-        g.add(headPivot, body, armL, armR, legL, legR, tag);
+        g.add(headPivot, body, armL, armR, legL, legR);
+        if (!hideTag) {
+          const tag = makeNameSprite(info.name || 'Builder');
+          tag.scale.set(1.65, 0.31, 1);
+          tag.position.set(0, 2.12, 0);
+          g.add(tag);
+        }
         g.position.set(info.x || 2, info.y || 30, info.z || 2);
         scene.add(g);
         const peerObj = {
-          id: info.id, name: info.name, group: g, head: headPivot, armL, armR, legL, legR,
+          id: info.id, name: info.name, group: g, head: headPivot, body, armL, armR, legL, legR,
           tx: info.x || 2, ty: info.y || 30, tz: info.z || 2, tyaw: info.yaw || 0, tpitch: info.pitch || 0,
           walkPhase: 0, heldId: -1, heldMesh: null,
         };
@@ -5636,11 +5781,12 @@
           mpState.connected = true;
           const useFresh = mpHostNewWorld || !worldPregenned;
           const targetSeed = useFresh ? Math.floor(Math.random() * 900000 + 100000) : worldSeed;
-          setMpStatus(`Hosting ${code} (seed ${targetSeed})`, 'ok');
+          const targetType = useFresh ? pendingWorldType : worldType;
+          setMpStatus(`Hosting ${code} (${targetType === 'superflat' ? 'Superflat' : 'Default'}, seed ${targetSeed})`, 'ok');
           updateMpHud();
-          addMpChat('', `Hosting P2P world (${useFresh ? 'new' : 'current'} seed ${targetSeed}) — Code: ${code}`, true);
+          addMpChat('', `Hosting P2P ${targetType === 'superflat' ? 'Superflat' : 'Default'} world (${useFresh ? 'new' : 'current'} seed ${targetSeed}) — Code: ${code}`, true);
           if (useFresh) {
-            startWorldPregen(targetSeed);
+            startWorldPregen(targetSeed, targetType);
           } else {
             enterGame();
           }
@@ -5674,6 +5820,7 @@
                 id: conn.peer,
                 code: mpState.code,
                 worldSeed,
+                worldType,
                 players: allPlayers,
                 edits: serializeHostEdits(),
               });
@@ -5751,16 +5898,18 @@
             if (!msg || typeof msg !== 'object') return;
             if (msg.type === 'welcome') {
               mpState.connected = true;
-              setMpStatus(`Connected to ${code} (seed ${msg.worldSeed})`, 'ok');
+              const incomingType = msg.worldType === 'superflat' ? 'superflat' : 'default';
+              setMpStatus(`Connected to ${code} (${incomingType === 'superflat' ? 'Superflat' : 'Default'}, seed ${msg.worldSeed})`, 'ok');
               removeAllPeers();
               if (Array.isArray(msg.players)) {
                 for (const pl of msg.players) {
                   if (pl.id !== mpState.selfId) mpState.peers.set(pl.id, createPeerAvatar(pl));
                 }
               }
-              if (!worldPregenned || msg.worldSeed !== worldSeed) {
+              if (!worldPregenned || msg.worldSeed !== worldSeed || incomingType !== worldType) {
                 mpState.pendingEdits = Array.isArray(msg.edits) ? msg.edits : [];
-                startWorldPregen(msg.worldSeed);
+                pendingWorldType = incomingType;
+                startWorldPregen(msg.worldSeed, incomingType);
               } else if (Array.isArray(msg.edits)) {
                 for (const ed of msg.edits) applyRemoteBlock(ed.x, ed.y, ed.z, ed.id, ed.facing);
                 enterGame();
@@ -5808,6 +5957,72 @@
           updateMpHud();
         });
       }
+      // === Camera Modes (F5): 0 = 1st Person, 1 = 3rd Back, 2 = 3rd Front ===
+      let cameraMode = 0;
+      const CAM_LABELS = ['1st', '3rd', 'Front'];
+      const CAM_NAMES = ['First Person', 'Third Person Back', 'Third Person Front'];
+      let selfAvatar = null;
+      function ensureSelfAvatar() {
+        if (!selfAvatar) {
+          selfAvatar = createPeerAvatar({
+            id: 'self', name: mpNameInput.value.trim() || 'Player',
+            x: player.pos.x, y: player.pos.y, z: player.pos.z,
+            yaw: player.yaw, pitch: player.pitch, held: hotbar[selectedSlot],
+          }, true);
+          selfAvatar.group.visible = false;
+        }
+        return selfAvatar;
+      }
+      function cycleCameraMode() {
+        cameraMode = (cameraMode + 1) % 3;
+        const btn = document.getElementById('btn-cam');
+        if (btn) btn.textContent = CAM_LABELS[cameraMode];
+        showBlockToast(`Camera: ${CAM_NAMES[cameraMode]}`);
+      }
+      function applyCameraAngle(eyeX, eyeY, eyeZ, br, dt, hs) {
+        if (cameraMode === 0) {
+          if (selfAvatar) selfAvatar.group.visible = false;
+          camera.position.set(eyeX, eyeY, eyeZ);
+          camera.rotation.set(player.pitch, player.yaw, br, 'YXZ');
+          return;
+        }
+        // Update self avatar with live position, look pitch, walk cycle & held block
+        const av = ensureSelfAvatar();
+        av.group.visible = !isMenuOpen || menuMode === 'pause';
+        av.group.position.set(player.pos.x, player.pos.y, player.pos.z);
+        av.group.rotation.y = player.yaw;
+        av.head.rotation.x = player.pitch * 0.65;
+        if (hs > 0.25 && player.onGround) av.walkPhase += dt * (player.sprinting ? 13 : 9);
+        const sw = (hs > 0.25 && player.onGround) ? Math.sin(av.walkPhase) * Math.min(0.7, hs * 0.14) : 0;
+        av.armL.rotation.x = sw;
+        av.armR.rotation.x = -sw - (swingTimer > 0 ? Math.sin(swingTimer * 18) * 1.1 : 0);
+        av.legL.rotation.x = -sw;
+        av.legR.rotation.x = sw;
+        updatePeerHeldBlock(av, hotbar[selectedSlot]);
+
+        // Direction vector from player eye toward camera (back = -forward, front = +forward)
+        const cp = Math.cos(player.pitch), sp = Math.sin(player.pitch);
+        const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw);
+        const fwdX = -sy * cp, fwdY = sp, fwdZ = -cy * cp;
+        const sign = (cameraMode === 1) ? -1 : 1;
+        const dirX = fwdX * sign, dirY = fwdY * sign, dirZ = fwdZ * sign;
+
+        // Pull camera back up to 3.8 blocks, stopping cleanly before solid walls
+        let dist = 3.8;
+        const steps = 16;
+        for (let i = 1; i <= steps; i++) {
+          const t = (i / steps) * 3.8;
+          const sx = eyeX + dirX * t, sy2 = eyeY + dirY * t, sz = eyeZ + dirZ * t;
+          const bid = getBlock(Math.floor(sx), Math.floor(sy2), Math.floor(sz));
+          if (bid !== BLOCK.AIR && BLOCK_DEFS[bid] && BLOCK_DEFS[bid].solid) {
+            dist = Math.max(0.45, t - 0.35);
+            break;
+          }
+        }
+        camera.position.set(eyeX + dirX * dist, eyeY + dirY * dist, eyeZ + dirZ * dist);
+        camera.lookAt(eyeX, eyeY - 0.1, eyeZ);
+      }
+
       function mpTick(dt) {
         if (!mpState.connected) return;
         // Replay queued room block edits once chunks finish pregenerating
@@ -5912,6 +6127,7 @@
         isMenuOpen = show;
         menuOverlay.classList.toggle('hidden', !show);
         crosshair.style.opacity = (!show && !isInvOpen) ? '0.92' : '0';
+        if (typeof mpChatWrap !== 'undefined') mpChatWrap.classList.toggle('visible', !show);
         if (show) {
           setMenuScreen(targetMode || (hasStartedGame ? 'pause' : 'title'));
           if (document.pointerLockElement === canvasEl) document.exitPointerLock?.();
@@ -5937,12 +6153,18 @@
       }
 
       const PREGEN_MIN = -5, PREGEN_MAX = 4; // 10x10 = 100 chunks around spawn
-      function startWorldPregen(newSeed) {
+      function startWorldPregen(newSeed, newType) {
         if (isPregenerating) return;
         isPregenerating = true;
-        if (newSeed !== null && newSeed !== undefined) {
-          worldSeed = newSeed;
-          document.getElementById('seed-label').textContent = String(newSeed);
+        const resolvedType = (newType === 'superflat' || newType === 'default') ? newType : worldType;
+        const typeChanged = resolvedType !== worldType;
+        if ((newSeed !== null && newSeed !== undefined) || typeChanged) {
+          if (newSeed !== null && newSeed !== undefined) {
+            worldSeed = newSeed;
+            document.getElementById('seed-label').textContent = String(newSeed);
+          }
+          worldType = resolvedType;
+          updateWorldTypeButtons();
           blockEdits.clear(); torchFacing.clear(); waterLevel.clear(); waterQueue.length = 0; waterQueued.clear();
           for (const key of Array.from(lodMeshes.keys())) disposeLOD(key);
           disposeAllLodRegions();
@@ -6279,8 +6501,13 @@
           if (e.code === 'Escape') { document.activeElement.blur(); setMenuScreen(menuReturnMode); }
           return;
         }
-        if (e.code === 'Enter' && !isMenuOpen && !isInvOpen && mpState.connected) {
-          e.preventDefault(); openMpChat(); return;
+        if ((e.code === 'Enter' || e.key === '/') && !isMenuOpen && !isInvOpen) {
+          e.preventDefault(); openMpChat();
+          if (e.key === '/') mpChatInput.value = '/';
+          return;
+        }
+        if (e.code === 'F5' && !isMenuOpen) {
+          e.preventDefault(); cycleCameraMode(); return;
         }
         if (isInvOpen && e.code.startsWith('Digit')) {
           const n = parseInt(e.code.slice(5), 10);
@@ -6310,13 +6537,15 @@
       document.getElementById('btn-play').addEventListener('click', enterGame);
       document.getElementById('btn-pause').addEventListener('click', () => setMenuVisible(true));
       document.getElementById('btn-fly').addEventListener('click', toggleFly);
+      document.getElementById('btn-cam').addEventListener('click', cycleCameraMode);
+      document.getElementById('btn-chat').addEventListener('click', () => { if (!isMenuOpen && !isInvOpen) openMpChat(); });
       document.getElementById('btn-time').addEventListener('click', cycleTime);
       document.getElementById('btn-mute').addEventListener('click', toggleMute);
       document.getElementById('hud-rd-slider').addEventListener('input', (e) => setRenderDistance(Number(e.target.value)));
       document.getElementById('rd-slider').addEventListener('input', (e) => setRenderDistance(Number(e.target.value)));
       document.getElementById('hud-lod-slider').addEventListener('input', (e) => setLodDetailDistance(Number(e.target.value)));
       document.getElementById('lod-detail-slider').addEventListener('input', (e) => setLodDetailDistance(Number(e.target.value)));
-      document.getElementById('btn-new-world').addEventListener('click', () => startWorldPregen(Math.floor(10000 + Math.random() * 900000)));
+      document.getElementById('btn-new-world').addEventListener('click', () => startWorldPregen(Math.floor(10000 + Math.random() * 900000), pendingWorldType));
       document.getElementById('btn-reset-pos').addEventListener('click', () => { respawnPlayer(); enterGame(); });
       document.getElementById('mc-btn-singleplayer').addEventListener('click', () => setMenuScreen('singleplayer'));
       document.getElementById('mc-btn-multiplayer').addEventListener('click', () => { updateMpWorldModeBtn(); setMenuScreen('multiplayer'); });
@@ -6327,9 +6556,9 @@
       document.getElementById('mc-btn-access').addEventListener('click', () => setMenuScreen('accessibility'));
       document.getElementById('mc-pause-options').addEventListener('click', () => setMenuScreen('options'));
       document.getElementById('mc-pause-access').addEventListener('click', () => setMenuScreen('accessibility'));
-      document.getElementById('mc-pause-new-world').addEventListener('click', () => startWorldPregen(Math.floor(10000 + Math.random() * 900000)));
+      document.getElementById('mc-pause-new-world').addEventListener('click', () => startWorldPregen(Math.floor(10000 + Math.random() * 900000), pendingWorldType));
       document.getElementById('mc-btn-to-title').addEventListener('click', () => setMenuScreen('title'));
-      document.getElementById('mc-sp-play').addEventListener('click', () => { if (!worldPregenned) startWorldPregen(null); else enterGame(); });
+      document.getElementById('mc-sp-play').addEventListener('click', () => { if (!worldPregenned || pendingWorldType !== worldType) startWorldPregen(pendingWorldType !== worldType ? Math.floor(10000 + Math.random() * 900000) : null, pendingWorldType); else enterGame(); });
       document.getElementById('mc-sp-cancel').addEventListener('click', () => setMenuScreen(menuReturnMode));
       document.getElementById('mc-options-done').addEventListener('click', () => setMenuScreen(menuReturnMode));
       document.getElementById('mc-access-done').addEventListener('click', () => setMenuScreen(menuReturnMode));
@@ -6418,7 +6647,8 @@
 
         const hb = getBlock(Math.floor(player.pos.x), Math.floor(player.pos.y + player.eyeOffset), Math.floor(player.pos.z));
         const fb = getBlock(Math.floor(player.pos.x), Math.floor(player.pos.y + 0.3), Math.floor(player.pos.z));
-        player.inWater = isWater(fb);
+        const fbLow = getBlock(Math.floor(player.pos.x), Math.floor(player.pos.y + 0.12), Math.floor(player.pos.z));
+        player.inWater = isWater(fb) || isWater(fbLow);
         document.getElementById('underwater-overlay').style.opacity = isWater(hb) ? '1' : '0';
 
         player.sneaking = !player.flying && !player.inWater && ws;
@@ -6435,7 +6665,7 @@
 
         const wasG = player.onGround, pvy = player.vel.y;
         if (player.flying) { player.vel.y += (((wj?9.5:0)-(ws?9.5:0)) - player.vel.y) * Math.min(1, dt*10); }
-        else if (player.inWater) { player.vel.y = Math.max(-3.2, player.vel.y - 10.5*dt); if (wj) player.vel.y = 4.1; }
+        else if (player.inWater) { player.vel.y = Math.max(-3.2, player.vel.y - 10.5*dt); if (wj) player.vel.y = Math.max(player.vel.y, 4.8); }
         else {
           player.vel.y = Math.max(-42, player.vel.y - (player.vel.y<0?39:32)*dt);
           if (player.jumpBuffer > 0 && player.coyoteTimer > 0) {
@@ -6446,9 +6676,15 @@
         }
 
         const nx = player.pos.x + player.vel.x * dt;
-        if (!boxCollidesWorld(nx, player.pos.y, player.pos.z) && (!player.sneaking || !player.onGround || isSupportedAt(nx, player.pos.y, player.pos.z))) player.pos.x = nx; else player.vel.x = 0;
+        let hitWallX = false, hitWallZ = false;
+        if (!boxCollidesWorld(nx, player.pos.y, player.pos.z) && (!player.sneaking || !player.onGround || isSupportedAt(nx, player.pos.y, player.pos.z))) player.pos.x = nx; else { player.vel.x = 0; hitWallX = true; }
         const nz = player.pos.z + player.vel.z * dt;
-        if (!boxCollidesWorld(player.pos.x, player.pos.y, nz) && (!player.sneaking || !player.onGround || isSupportedAt(player.pos.x, player.pos.y, nz))) player.pos.z = nz; else player.vel.z = 0;
+        if (!boxCollidesWorld(player.pos.x, player.pos.y, nz) && (!player.sneaking || !player.onGround || isSupportedAt(player.pos.x, player.pos.y, nz))) player.pos.z = nz; else { player.vel.z = 0; hitWallZ = true; }
+        // Shoreline ledge hop: boost upward when swimming into a solid bank while holding Space
+        if (player.inWater && wj && (hitWallX || hitWallZ)) {
+          const nearSurface = !isWater(getBlock(Math.floor(player.pos.x), Math.floor(player.pos.y + 0.9), Math.floor(player.pos.z)));
+          if (nearSurface) player.vel.y = Math.max(player.vel.y, 7.8);
+        }
         const ny = player.pos.y + player.vel.y * dt;
         if (!boxCollidesWorld(player.pos.x, ny, player.pos.z)) { player.pos.y = ny; player.onGround = false; }
         else { if (player.vel.y < 0) { player.onGround = true; if (!wasG && pvy < -6.5 && !player.flying) { player.landDip = Math.min(0.24, Math.abs(pvy)*0.014); AudioSys.playStep(player.inWater); } } player.vel.y = 0; }
@@ -6469,12 +6705,11 @@
         const tfov = player.inWater ? 66 : player.sneaking ? 69 : (player.sprinting && hs > 3.5 ? 81 : 72);
         if (Math.abs(tfov - player.currentFov) > 0.05) { player.currentFov += (tfov - player.currentFov)*Math.min(1, dt*9.5); camera.fov = player.currentFov; camera.updateProjectionMatrix(); }
         player.swayX += (0 - player.swayX) * Math.min(1, dt*12); player.swayY += (0 - player.swayY) * Math.min(1, dt*12);
-        camera.position.set(player.pos.x + Math.cos(player.yaw)*bx, player.pos.y + player.eyeOffset + by - player.landDip, player.pos.z - Math.sin(player.yaw)*bx);
-        camera.rotation.set(player.pitch, player.yaw, br, 'YXZ');
+        applyCameraAngle(player.pos.x + Math.cos(player.yaw)*bx, player.pos.y + player.eyeOffset + by - player.landDip, player.pos.z - Math.sin(player.yaw)*bx, br, dt, hs);
 
         document.getElementById('mode-label').textContent = player.flying ? 'Fly' : player.inWater ? 'Swim' : player.sneaking ? 'Sneak' : player.sprinting ? 'Sprint' : 'Walk';
         document.getElementById('coords').textContent = `${Math.floor(player.pos.x)}, ${Math.floor(player.pos.y)}, ${Math.floor(player.pos.z)}`;
-        document.getElementById('biome-label').textContent = sampleBiome(player.pos.x, player.pos.z).biome;
+        document.getElementById('biome-label').textContent = worldType === 'superflat' ? 'Superflat Plains' : sampleBiome(player.pos.x, player.pos.z).biome;
       }
 
       function stepWater(dt) {
@@ -6621,7 +6856,7 @@
           updatePlayer(dt);
           updateTarget();
           const holdingTorch = hotbar[selectedSlot] === BLOCK.TORCH;
-          heldMesh.visible = !holdingTorch; heldTorchMesh.visible = holdingTorch;
+          heldMesh.visible = (cameraMode === 0) && !holdingTorch; heldTorchMesh.visible = (cameraMode === 0) && holdingTorch;
           const hbx = Math.cos(player.camBobPhase*0.5)*0.036*player.camBobStrength;
           const hby = -Math.abs(Math.sin(player.camBobPhase))*0.032*player.camBobStrength;
           let sa = 0, sp = 0;
