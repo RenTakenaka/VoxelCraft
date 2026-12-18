@@ -980,7 +980,7 @@
           <button id="mc-btn-access" class="mc-btn mc-icon-btn" type="button" title="Accessibility Settings">♿</button>
         </div>
       </div>
-      <div class="mc-footer-left">VoxelCraft 7.24 (Web)</div>
+      <div class="mc-footer-left">VoxelCraft 7.26 (Web)</div>
       <div class="mc-footer-right">Fan-made Voxel Sandbox</div>
     </div>
 
@@ -1035,6 +1035,7 @@
         <div id="mp-status" class="mc-mp-status">Offline — host a world or enter a friend's join code</div>
       </div>
       <div class="mc-btn-stack">
+        <button id="mp-btn-world-mode" class="mc-btn" type="button">Host World: New Random</button>
         <div class="mc-btn-row">
           <button id="mp-btn-host" class="mc-btn" type="button">Host World</button>
           <button id="mp-btn-join" class="mc-btn" type="button">Join World</button>
@@ -5283,7 +5284,28 @@
       const mpNameInput = document.getElementById('mp-name');
       const mpCodeInput = document.getElementById('mp-code');
       const mpStatusEl = document.getElementById('mp-status');
+      let mpHostNewWorld = true;
+      const mpWorldModeBtn = document.getElementById('mp-btn-world-mode');
       const mpHostBtn = document.getElementById('mp-btn-host');
+      function updateMpWorldModeBtn() {
+        const hasExisting = worldPregenned;
+        if (!hasExisting && !mpHostNewWorld) mpHostNewWorld = true;
+        mpWorldModeBtn.textContent = mpHostNewWorld
+          ? 'Host World: New Random'
+          : `Host World: Current (${worldSeed})`;
+        mpWorldModeBtn.title = hasExisting
+          ? 'Switch between generating a brand-new random seed or hosting your current world'
+          : 'Generate a brand-new random seed when hosting (open a world first to share an existing one)';
+      }
+      mpWorldModeBtn.addEventListener('click', () => {
+        if (!worldPregenned) {
+          mpHostNewWorld = true;
+          setMpStatus('No world loaded yet — will generate a new random world');
+        } else {
+          mpHostNewWorld = !mpHostNewWorld;
+        }
+        updateMpWorldModeBtn();
+      });
       const mpJoinBtn = document.getElementById('mp-btn-join');
       const mpInviteBtn = document.getElementById('mp-btn-invite');
       const mpLeaveBtn = document.getElementById('mp-btn-leave');
@@ -5389,8 +5411,8 @@
         sp.position.set(0, 2.25, 0);
         return sp;
       }
-      function _mkPixelTex(drawFn) {
-        const c = document.createElement('canvas'); c.width = 32; c.height = 32;
+      function _mkPixelTex(drawFn, w = 16, h = 16) {
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
         const ctx = c.getContext('2d');
         drawFn(ctx);
         const t = new THREE.CanvasTexture(c);
@@ -5403,87 +5425,78 @@
         return [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
       }
       function makeMedievalSkinMats(colorHex) {
-        const [tr, tg, tb] = _hexRgb(colorHex || 0x4ade80);
-        const dark = (f) => `rgb(${Math.max(0, tr * f) | 0},${Math.max(0, tg * f) | 0},${Math.max(0, tb * f) | 0})`;
-        // 32x32 Medieval Adventurer Head (front face + hair/hood sides)
+        const [tr, tg, tb] = _hexRgb(colorHex || 0x22b8cf);
+        const tint = (f) => `rgb(${Math.min(255, Math.max(0, tr * f)) | 0},${Math.min(255, Math.max(0, tg * f)) | 0},${Math.min(255, Math.max(0, tb * f)) | 0})`;
+        // Classic Minecraft Steve-style Head (8x8)
         const faceTex = _mkPixelTex((ctx) => {
-          ctx.fillStyle = '#d9b08c'; ctx.fillRect(0, 0, 32, 32);
-          // Warm skin shading noise
-          for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-            const n = (hash2(x, y, 710) - 0.5) * 14;
-            ctx.fillStyle = `rgb(${(217 + n) | 0},${(176 + n * 0.8) | 0},${(140 + n * 0.6) | 0})`;
-            ctx.fillRect(x, y, 1, 1);
-          }
-          // Hood / dark hair fringe
-          ctx.fillStyle = dark(0.58); ctx.fillRect(0, 0, 32, 8);
-          ctx.fillStyle = dark(0.42); ctx.fillRect(0, 0, 32, 3);
-          ctx.fillStyle = '#4a3322'; ctx.fillRect(0, 6, 5, 10); ctx.fillRect(27, 6, 5, 10);
-          ctx.fillRect(4, 6, 6, 3); ctx.fillRect(22, 6, 6, 3);
-          // Brows & crisp eyes
-          ctx.fillStyle = '#3b2618'; ctx.fillRect(6, 12, 6, 2); ctx.fillRect(20, 12, 6, 2);
-          ctx.fillStyle = '#f8fafc'; ctx.fillRect(6, 14, 6, 4); ctx.fillRect(20, 14, 6, 4);
-          ctx.fillStyle = '#1e293b'; ctx.fillRect(8, 14, 3, 4); ctx.fillRect(21, 14, 3, 4);
-          // Nose shadow & mouth
-          ctx.fillStyle = '#b98b68'; ctx.fillRect(14, 18, 4, 4);
-          ctx.fillStyle = '#7c4f36'; ctx.fillRect(11, 24, 10, 2);
-          // Subtle chin trim
-          ctx.fillStyle = '#c49672'; ctx.fillRect(0, 29, 32, 3);
-        });
-        const hoodTex = _mkPixelTex((ctx) => {
-          ctx.fillStyle = dark(0.56); ctx.fillRect(0, 0, 32, 32);
-          for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-            const weave = ((x + y) & 1) === 0 ? 0.05 : -0.05;
-            ctx.fillStyle = dark(0.56 + weave + (hash2(x, y, 711) - 0.5) * 0.08);
-            ctx.fillRect(x, y, 1, 1);
-          }
-          ctx.fillStyle = '#d4a64a'; ctx.fillRect(0, 28, 32, 2);
-        });
-        // 32x32 Belted Medieval Tunic
+          ctx.fillStyle = '#b98761'; ctx.fillRect(0, 0, 8, 8);
+          ctx.fillStyle = '#47301e'; ctx.fillRect(0, 0, 8, 2); // Hair top
+          ctx.fillRect(0, 2, 1, 1); ctx.fillRect(7, 2, 1, 1); // Sideburns
+          // Classic eyes
+          ctx.fillStyle = '#f8fafc'; ctx.fillRect(1, 4, 1, 1); ctx.fillRect(6, 4, 1, 1);
+          ctx.fillStyle = '#4338ca'; ctx.fillRect(2, 4, 1, 1); ctx.fillRect(5, 4, 1, 1);
+          // Nose & jawline/beard
+          ctx.fillStyle = '#9c6c4a'; ctx.fillRect(3, 5, 2, 1);
+          ctx.fillStyle = '#6c4328'; ctx.fillRect(2, 6, 4, 1); ctx.fillRect(3, 7, 2, 1);
+          ctx.fillStyle = '#8b5d3b'; ctx.fillRect(2, 7, 1, 1); ctx.fillRect(5, 7, 1, 1);
+        }, 8, 8);
+        const hairTex = _mkPixelTex((ctx) => {
+          ctx.fillStyle = '#47301e'; ctx.fillRect(0, 0, 8, 8);
+          ctx.fillStyle = '#3a2617'; ctx.fillRect(1, 2, 2, 2); ctx.fillRect(5, 5, 2, 2);
+          ctx.fillStyle = '#563a24'; ctx.fillRect(3, 1, 2, 1); ctx.fillRect(2, 6, 2, 1);
+        }, 8, 8);
+        const sideTex = _mkPixelTex((ctx) => {
+          ctx.fillStyle = '#b98761'; ctx.fillRect(0, 0, 8, 8);
+          ctx.fillStyle = '#47301e'; ctx.fillRect(0, 0, 8, 3);
+          ctx.fillRect(3, 3, 5, 1); ctx.fillRect(5, 4, 3, 1);
+        }, 8, 8);
+        // Classic short-sleeve shirt torso (8x12)
         const torsoTex = _mkPixelTex((ctx) => {
-          for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-            const weave = ((x + y) & 1) === 0 ? 0.04 : -0.04;
-            ctx.fillStyle = dark(0.86 + weave + (hash2(x, y, 712) - 0.5) * 0.08);
+          for (let y = 0; y < 12; y++) for (let x = 0; x < 8; x++) {
+            const n = ((x + y) % 2 === 0 ? 0.04 : -0.04) + (hash2(x, y, 712) - 0.5) * 0.1;
+            ctx.fillStyle = tint(0.95 + n);
             ctx.fillRect(x, y, 1, 1);
           }
-          // Neck opening & gold tunic trim
-          ctx.fillStyle = '#3b2618'; ctx.fillRect(11, 0, 10, 4);
-          ctx.fillStyle = '#d4a64a'; ctx.fillRect(10, 0, 1, 8); ctx.fillRect(21, 0, 1, 8);
-          ctx.fillStyle = '#d4a64a'; ctx.fillRect(15, 4, 2, 16);
-          // Leather belt + brass buckle
-          ctx.fillStyle = '#3d2817'; ctx.fillRect(0, 20, 32, 5);
-          ctx.fillStyle = '#5c3c22'; ctx.fillRect(0, 21, 32, 2);
-          ctx.fillStyle = '#eab308'; ctx.fillRect(12, 19, 8, 7);
-          ctx.fillStyle = '#78350f'; ctx.fillRect(14, 21, 4, 3);
-          // Bottom hem shadow
-          ctx.fillStyle = dark(0.55); ctx.fillRect(0, 29, 32, 3);
-        });
-        // 32x32 Sleeved Arm with leather bracer & hand
+          ctx.fillStyle = '#b98761'; ctx.fillRect(2, 0, 4, 1); ctx.fillRect(3, 1, 2, 1); // Neck V
+          ctx.fillStyle = tint(0.75); ctx.fillRect(0, 10, 8, 2); // Lower shirt hem shadow
+        }, 8, 12);
+        const torsoSideTex = _mkPixelTex((ctx) => {
+          for (let y = 0; y < 12; y++) for (let x = 0; x < 4; x++) {
+            ctx.fillStyle = tint(0.88 + (hash2(x, y, 715) - 0.5) * 0.1);
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }, 4, 12);
+        // Classic short-sleeve arm (4x12)
         const armTex = _mkPixelTex((ctx) => {
-          for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-            const n = (hash2(x, y, 713) - 0.5) * 0.08;
-            ctx.fillStyle = y < 16 ? dark(0.82 + n) : (y < 25 ? '#4e3522' : '#d9b08c');
+          for (let y = 0; y < 12; y++) for (let x = 0; x < 4; x++) {
+            const n = (hash2(x, y, 713) - 0.5) * 14;
+            ctx.fillStyle = y < 4
+              ? tint(0.95 + n * 0.005)
+              : `rgb(${(185 + n) | 0},${(135 + n * 0.8) | 0},${(97 + n * 0.6) | 0})`;
             ctx.fillRect(x, y, 1, 1);
           }
-          ctx.fillStyle = '#d4a64a'; ctx.fillRect(0, 15, 32, 2);
-          ctx.fillStyle = '#6c727f'; ctx.fillRect(0, 18, 32, 2);
-        });
-        // 32x32 Trousers + leather medieval boots
+          ctx.fillStyle = '#9c6c4a'; ctx.fillRect(1, 10, 2, 1);
+        }, 4, 12);
+        // Classic indigo trousers + gray shoes (4x12)
         const legTex = _mkPixelTex((ctx) => {
-          for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-            const n = (hash2(x, y, 714) - 0.5) * 12;
-            ctx.fillStyle = y < 18
-              ? `rgb(${(52 + n) | 0},${(54 + n) | 0},${(68 + n) | 0})`
-              : `rgb(${(64 + n) | 0},${(42 + n * 0.7) | 0},${(26 + n * 0.5) | 0})`;
+          for (let y = 0; y < 12; y++) for (let x = 0; x < 4; x++) {
+            const n = (hash2(x, y, 714) - 0.5) * 10;
+            ctx.fillStyle = y < 10
+              ? `rgb(${(66 + n) | 0},${(62 + n) | 0},${(152 + n) | 0})`
+              : `rgb(${(108 + n) | 0},${(108 + n) | 0},${(112 + n) | 0})`;
             ctx.fillRect(x, y, 1, 1);
           }
-          ctx.fillStyle = '#8b6844'; ctx.fillRect(0, 18, 32, 2);
-          ctx.fillStyle = '#261a12'; ctx.fillRect(0, 28, 32, 4);
-        });
-        const mHood = new THREE.MeshLambertMaterial({ map: hoodTex });
+          ctx.fillStyle = '#2f2b75'; ctx.fillRect(1, 7, 2, 1);
+        }, 4, 12);
+        const mHair = new THREE.MeshLambertMaterial({ map: hairTex });
+        const mSide = new THREE.MeshLambertMaterial({ map: sideTex });
         const mFace = new THREE.MeshLambertMaterial({ map: faceTex });
+        const mSkin = new THREE.MeshLambertMaterial({ color: 0xb98761 });
+        const mTorso = new THREE.MeshLambertMaterial({ map: torsoTex });
+        const mTorsoSide = new THREE.MeshLambertMaterial({ map: torsoSideTex });
         return {
-          headMats: [mHood, mHood, mHood, mHood, mHood, mFace],
-          torsoMat: new THREE.MeshLambertMaterial({ map: torsoTex }),
+          headMats: [mSide, mSide, mHair, mSkin, mHair, mFace],
+          torsoMats: [mTorsoSide, mTorsoSide, mTorsoSide, mTorsoSide, mTorso, mTorso],
           armMat: new THREE.MeshLambertMaterial({ map: armTex }),
           legMat: new THREE.MeshLambertMaterial({ map: legTex }),
         };
@@ -5499,7 +5512,7 @@
         }
         const def = BLOCK_DEFS[bid];
         if (!def || !def.tiles) return;
-        const geo = new THREE.BoxGeometry(0.28, 0.28, 0.28);
+        const geo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
         const uv = geo.attributes.uv;
         const faces = [
           def.tiles.all ?? def.tiles.side, def.tiles.all ?? def.tiles.side,
@@ -5515,28 +5528,48 @@
         uv.needsUpdate = true;
         const mat = new THREE.MeshBasicMaterial({ map: atlasTexture, transparent: !!def.transparent, alphaTest: 0.1 });
         const mesh = new THREE.Mesh(geo, mat);
-        mesh.position.set(0.06, -0.34, -0.22);
+        // Attach neatly in front of the right hand (armR pivots at shoulder!)
+        mesh.position.set(0.02, -0.62, -0.18);
         mesh.rotation.set(0.28, 0.65, 0.08);
         peer.armR.add(mesh);
         peer.heldMesh = mesh;
       }
       function createPeerAvatar(info) {
+        // Exact Minecraft Steve proportions (1.80 blocks tall: feet at y=0, top of head at y=1.80)
         const g = new THREE.Group();
-        const mats = makeMedievalSkinMats(info.color || 0x4ade80);
-        const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), mats.headMats);
-        head.position.set(0, 1.55, 0);
-        const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.28), mats.torsoMat);
-        body.position.set(0, 0.95, 0);
-        const armL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.68, 0.22), mats.armMat); armL.position.set(-0.36, 0.95, 0);
-        const armR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.68, 0.22), mats.armMat); armR.position.set(0.36, 0.95, 0);
-        const legL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.62, 0.22), mats.legMat); legL.position.set(-0.13, 0.31, 0);
-        const legR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.62, 0.22), mats.legMat); legR.position.set(0.13, 0.31, 0);
+        const mats = makeMedievalSkinMats(info.color || 0x22b8cf);
+        // Head pivot at neck base (y = 1.35)
+        const headPivot = new THREE.Group();
+        headPivot.position.set(0, 1.35, 0);
+        const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), mats.headMats);
+        headMesh.position.set(0, 0.225, 0);
+        headPivot.add(headMesh);
+        // Torso (8x12x4 px -> 0.45 x 0.675 x 0.225, spans y = 0.675..1.35)
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.675, 0.225), mats.torsoMats);
+        body.position.set(0, 1.0125, 0);
+        // Arms pivot at shoulders (y = 1.35, x = +-0.3375)
+        const armL = new THREE.Group(); armL.position.set(-0.3375, 1.35, 0);
+        const armLMesh = new THREE.Mesh(new THREE.BoxGeometry(0.225, 0.675, 0.225), mats.armMat);
+        armLMesh.position.set(0, -0.3375, 0); armL.add(armLMesh);
+        const armR = new THREE.Group(); armR.position.set(0.3375, 1.35, 0);
+        const armRMesh = new THREE.Mesh(new THREE.BoxGeometry(0.225, 0.675, 0.225), mats.armMat);
+        armRMesh.position.set(0, -0.3375, 0); armR.add(armRMesh);
+        // Legs pivot at hips (y = 0.675, x = +-0.1125 -> feet sit flush at y = 0.00!)
+        const legL = new THREE.Group(); legL.position.set(-0.1125, 0.675, 0);
+        const legLMesh = new THREE.Mesh(new THREE.BoxGeometry(0.225, 0.675, 0.225), mats.legMat);
+        legLMesh.position.set(0, -0.3375, 0); legL.add(legLMesh);
+        const legR = new THREE.Group(); legR.position.set(0.1125, 0.675, 0);
+        const legRMesh = new THREE.Mesh(new THREE.BoxGeometry(0.225, 0.675, 0.225), mats.legMat);
+        legRMesh.position.set(0, -0.3375, 0); legR.add(legRMesh);
+
         const tag = makeNameSprite(info.name || 'Builder');
-        g.add(head, body, armL, armR, legL, legR, tag);
-        g.position.set(info.x || 2, (info.y || 30) - EYE_HEIGHT, info.z || 2);
+        tag.scale.set(1.65, 0.31, 1);
+        tag.position.set(0, 2.12, 0);
+        g.add(headPivot, body, armL, armR, legL, legR, tag);
+        g.position.set(info.x || 2, info.y || 30, info.z || 2);
         scene.add(g);
         const peerObj = {
-          id: info.id, name: info.name, group: g, head, armL, armR, legL, legR,
+          id: info.id, name: info.name, group: g, head: headPivot, armL, armR, legL, legR,
           tx: info.x || 2, ty: info.y || 30, tz: info.z || 2, tyaw: info.yaw || 0, tpitch: info.pitch || 0,
           walkPhase: 0, heldId: -1, heldMesh: null,
         };
@@ -5601,11 +5634,13 @@
         peer.on('open', (id) => {
           mpState.selfId = id;
           mpState.connected = true;
-          setMpStatus(`Hosting! Share code: ${code}`, 'ok');
+          const useFresh = mpHostNewWorld || !worldPregenned;
+          const targetSeed = useFresh ? Math.floor(Math.random() * 900000 + 100000) : worldSeed;
+          setMpStatus(`Hosting ${code} (seed ${targetSeed})`, 'ok');
           updateMpHud();
-          addMpChat('', `Hosting P2P world — Join Code: ${code}`, true);
-          if (!worldPregenned) {
-            startWorldPregen(worldSeed);
+          addMpChat('', `Hosting P2P world (${useFresh ? 'new' : 'current'} seed ${targetSeed}) — Code: ${code}`, true);
+          if (useFresh) {
+            startWorldPregen(targetSeed);
           } else {
             enterGame();
           }
@@ -5798,7 +5833,7 @@
         // Smoothly interpolate remote players + subtle walk limb swing
         const alpha = Math.min(1, dt * 12);
         for (const p of mpState.peers.values()) {
-          const gx = p.tx, gy = p.ty - EYE_HEIGHT, gz = p.tz;
+          const gx = p.tx, gy = p.ty, gz = p.tz;
           const dist = Math.hypot(gx - p.group.position.x, gz - p.group.position.z);
           p.group.position.x += (gx - p.group.position.x) * alpha;
           p.group.position.y += (gy - p.group.position.y) * alpha;
@@ -6284,7 +6319,7 @@
       document.getElementById('btn-new-world').addEventListener('click', () => startWorldPregen(Math.floor(10000 + Math.random() * 900000)));
       document.getElementById('btn-reset-pos').addEventListener('click', () => { respawnPlayer(); enterGame(); });
       document.getElementById('mc-btn-singleplayer').addEventListener('click', () => setMenuScreen('singleplayer'));
-      document.getElementById('mc-btn-multiplayer').addEventListener('click', () => setMenuScreen('multiplayer'));
+      document.getElementById('mc-btn-multiplayer').addEventListener('click', () => { updateMpWorldModeBtn(); setMenuScreen('multiplayer'); });
       document.getElementById('mc-btn-realms').addEventListener('click', () => showMcToast('Realms are not available on Web Edition'));
       document.getElementById('mc-btn-lang').addEventListener('click', () => showMcToast('Language: English (US)'));
       document.getElementById('mc-btn-quit').addEventListener('click', () => showMcToast('Close this browser tab to exit VoxelCraft'));

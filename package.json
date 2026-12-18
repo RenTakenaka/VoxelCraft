@@ -1,7 +1,7 @@
 {
   "name": "voxelcraft",
-  "version": "7.24.0",
-  "description": "Infinite 3D voxel sandbox built with Three.js r128 \u2014 32x32 Medieval Fantasy textures, 88 blocks, Minecraft-style Creative Inventory, per-block UV rotations, zero-backend P2P WebRTC multiplayer (PeerJS) with medieval player skins & synced held blocks, and toggleable WebGL shaders (v7.24)",
+  "version": "7.26.0",
+  "description": "Infinite 3D voxel sandbox built with Three.js r128 \u2014 Minecraft-style Creative Inventory, 32x32 Medieval Fantasy textures, 88 blocks, per-block UV rotations, zero-backend P2P WebRTC multiplayer (PeerJS) with Steve-proportion avatars & random/current world hosting (v7.26)",
   "type": "module",
   "scripts": {
     "dev": "npx serve .",
