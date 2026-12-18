@@ -435,7 +435,7 @@
       // ============================================================
       const CHUNK_SIZE = 16;
       const WORLD_Y = 96;
-      const SEA_LEVEL = 16;
+      const SEA_LEVEL = 24;
       const LIGHT_MAX = 10;
       const WATER_MAX_SPREAD = 7; // Exact Minecraft horizontal spread (levels 1..7)
 
@@ -457,6 +457,9 @@
         DIAMOND_ORE: 14, GLOWSTONE: 15, BEDROCK: 16, TORCH: 17, SNOW: 18, WATER_FLOW: 19,
         TALL_GRASS: 20, POPPY: 21, DANDELION: 22, DEAD_BUSH: 23, CACTUS: 24,
         GRAVEL: 25, PALM_LOG: 26, PALM_LEAVES: 27, PEBBLES: 28, BEACH_GRASS: 29,
+        SPRUCE_LOG: 30, SPRUCE_LEAVES: 31,
+        STONE_BRICKS: 32, MOSSY_COBBLE: 33, SANDSTONE: 34, SPRUCE_PLANKS: 35, PALM_PLANKS: 36,
+        BOOKSHELF: 37, CRAFTING_TABLE: 38, FURNACE: 39, OBSIDIAN: 40, LANTERN: 41,
       };
       const TILE = {
         GRASS_TOP: 0, GRASS_SIDE: 1, DIRT: 2, STONE: 3, SAND: 4, LOG_TOP: 5, LOG_SIDE: 6,
@@ -465,6 +468,11 @@
         TORCH: 18, SNOW: 19,
         TALL_GRASS: 20, POPPY: 21, DANDELION: 22, DEAD_BUSH: 23, CACTUS: 24,
         GRAVEL: 25, PALM_LOG: 26, PALM_LEAVES: 27, PEBBLES: 28, BEACH_GRASS: 29,
+        SPRUCE_LOG: 30, SPRUCE_LEAVES: 31,
+                STONE_BRICKS: 32, MOSSY_COBBLE: 33, SANDSTONE_SIDE: 34, SANDSTONE_TOP: 35,
+        SPRUCE_PLANKS: 36, PALM_PLANKS: 37, BOOKSHELF: 38,
+        CRAFTING_TOP: 39, CRAFTING_SIDE: 40, FURNACE_FRONT: 41, FURNACE_SIDE: 42, FURNACE_TOP: 43,
+        OBSIDIAN: 44, LANTERN: 45,
       };
 
       const BLOCK_DEFS = {
@@ -498,9 +506,21 @@
         [BLOCK.PALM_LEAVES]: { name: 'Palm Leaves', solid: true, transparent: false, cutout: false, tiles: { all: TILE.PALM_LEAVES }, color: 0x4b9e38 },
         [BLOCK.PEBBLES]:     { name: 'Beach Pebbles', solid: false, transparent: true, cutout: true, isFlora: true, isFlatGround: true, tiles: { all: TILE.PEBBLES }, color: 0xb0aba2 },
         [BLOCK.BEACH_GRASS]: { name: 'Dune Grass', solid: false, transparent: true, cutout: true, isFlora: true, tiles: { all: TILE.BEACH_GRASS }, color: 0x8ea64a },
+        [BLOCK.SPRUCE_LOG]:  { name: 'Spruce Log', solid: true, transparent: false, tiles: { top: TILE.LOG_TOP, bottom: TILE.LOG_TOP, side: TILE.SPRUCE_LOG }, color: 0x4a3320 },
+        [BLOCK.SPRUCE_LEAVES]: { name: 'Spruce Leaves', solid: true, transparent: false, cutout: false, tiles: { all: TILE.SPRUCE_LEAVES }, color: 0x244d38 },
+        [BLOCK.STONE_BRICKS]:  { name: 'Stone Bricks', solid: true, transparent: false, tiles: { all: TILE.STONE_BRICKS }, color: 0x7b7d80 },
+        [BLOCK.MOSSY_COBBLE]:  { name: 'Mossy Cobblestone', solid: true, transparent: false, tiles: { all: TILE.MOSSY_COBBLE }, color: 0x5d7252 },
+        [BLOCK.SANDSTONE]:     { name: 'Sandstone', solid: true, transparent: false, tiles: { top: TILE.SANDSTONE_TOP, bottom: TILE.SANDSTONE_TOP, side: TILE.SANDSTONE_SIDE }, color: 0xd9cb94 },
+        [BLOCK.SPRUCE_PLANKS]: { name: 'Spruce Planks', solid: true, transparent: false, tiles: { all: TILE.SPRUCE_PLANKS }, color: 0x6b4b2a },
+        [BLOCK.PALM_PLANKS]:   { name: 'Palm Planks', solid: true, transparent: false, tiles: { all: TILE.PALM_PLANKS }, color: 0xc8a46e },
+        [BLOCK.BOOKSHELF]:     { name: 'Bookshelf', solid: true, transparent: false, tiles: { top: TILE.PLANKS, bottom: TILE.PLANKS, side: TILE.BOOKSHELF }, color: 0x9c7244 },
+        [BLOCK.CRAFTING_TABLE]:{ name: 'Crafting Table', solid: true, transparent: false, tiles: { top: TILE.CRAFTING_TOP, bottom: TILE.PLANKS, side: TILE.CRAFTING_SIDE }, color: 0x9c6e3b },
+        [BLOCK.FURNACE]:       { name: 'Furnace', solid: true, transparent: false, tiles: { top: TILE.FURNACE_TOP, bottom: TILE.FURNACE_TOP, side: TILE.FURNACE_SIDE, front: TILE.FURNACE_FRONT }, color: 0x757575 },
+        [BLOCK.OBSIDIAN]:      { name: 'Obsidian', solid: true, transparent: false, tiles: { all: TILE.OBSIDIAN }, color: 0x1b1128 },
+        [BLOCK.LANTERN]:       { name: 'Lantern', solid: true, transparent: false, tiles: { all: TILE.LANTERN }, color: 0xf5b942 },
       };
 
-      const isLightEmitter = (id) => id === BLOCK.GLOWSTONE || id === BLOCK.TORCH;
+      const isLightEmitter = (id) => id === BLOCK.GLOWSTONE || id === BLOCK.TORCH || id === BLOCK.LANTERN;
       const isWater = (id) => id === BLOCK.WATER || id === BLOCK.WATER_FLOW;
       const isFlora = (id) => (id >= BLOCK.TALL_GRASS && id <= BLOCK.CACTUS) || id === BLOCK.PEBBLES || id === BLOCK.BEACH_GRASS;
       const lightPassesThrough = (id) => id === BLOCK.AIR || id === BLOCK.GLASS || isWater(id) || id === BLOCK.LEAVES || id === BLOCK.TORCH || isFlora(id);
@@ -515,7 +535,8 @@
       const PALETTE_BLOCKS = [
         BLOCK.GRASS, BLOCK.DIRT, BLOCK.STONE, BLOCK.COBBLESTONE,
         BLOCK.PLANKS, BLOCK.LOG, BLOCK.LEAVES, BLOCK.SAND,
-        BLOCK.SNOW, BLOCK.GRAVEL, BLOCK.PALM_LOG, BLOCK.PALM_LEAVES, BLOCK.TALL_GRASS, BLOCK.POPPY, BLOCK.DANDELION, BLOCK.DEAD_BUSH, BLOCK.CACTUS, BLOCK.PEBBLES, BLOCK.BEACH_GRASS, BLOCK.BRICK, BLOCK.GLASS, BLOCK.GLOWSTONE,
+        BLOCK.SNOW, BLOCK.GRAVEL, BLOCK.PALM_LOG, BLOCK.PALM_LEAVES, BLOCK.SPRUCE_LOG, BLOCK.SPRUCE_LEAVES, BLOCK.TALL_GRASS, BLOCK.POPPY, BLOCK.DANDELION, BLOCK.DEAD_BUSH, BLOCK.CACTUS, BLOCK.PEBBLES, BLOCK.BEACH_GRASS,
+        BLOCK.STONE_BRICKS, BLOCK.MOSSY_COBBLE, BLOCK.SANDSTONE, BLOCK.SPRUCE_PLANKS, BLOCK.PALM_PLANKS, BLOCK.BOOKSHELF, BLOCK.CRAFTING_TABLE, BLOCK.FURNACE, BLOCK.OBSIDIAN, BLOCK.LANTERN, BLOCK.BRICK, BLOCK.GLASS, BLOCK.GLOWSTONE,
         BLOCK.TORCH, BLOCK.WATER, BLOCK.WATER_FLOW, BLOCK.COAL_ORE, BLOCK.GOLD_ORE, BLOCK.DIAMOND_ORE,
       ];
       const INV_CATEGORIES = [
@@ -539,6 +560,18 @@
         [BLOCK.PALM_LEAVES]: { cat: 'natural', props: ['Solid', 'Foliage'] },
         [BLOCK.PEBBLES]: { cat: 'natural', props: ['Flora', 'Beach'] },
         [BLOCK.BEACH_GRASS]: { cat: 'natural', props: ['Flora', 'Beach'] },
+        [BLOCK.SPRUCE_LOG]: { cat: 'natural', props: ['Solid', 'Wood'] },
+        [BLOCK.SPRUCE_LEAVES]: { cat: 'natural', props: ['Solid', 'Foliage'] },
+        [BLOCK.STONE_BRICKS]: { cat: 'building', props: ['Solid', 'Stone'] },
+        [BLOCK.MOSSY_COBBLE]: { cat: 'building', props: ['Solid', 'Stone'] },
+        [BLOCK.SANDSTONE]: { cat: 'building', props: ['Solid', 'Stone'] },
+        [BLOCK.SPRUCE_PLANKS]: { cat: 'building', props: ['Solid', 'Wood'] },
+        [BLOCK.PALM_PLANKS]: { cat: 'building', props: ['Solid', 'Wood'] },
+        [BLOCK.BOOKSHELF]: { cat: 'decoration', props: ['Solid', 'Decor'] },
+        [BLOCK.CRAFTING_TABLE]: { cat: 'decoration', props: ['Solid', 'Utility'] },
+        [BLOCK.FURNACE]: { cat: 'decoration', props: ['Solid', 'Utility'] },
+        [BLOCK.OBSIDIAN]: { cat: 'building', props: ['Solid', 'Tough'] },
+        [BLOCK.LANTERN]: { cat: 'lighting', props: ['Solid', 'Light 10'] },
         [BLOCK.LOG]: { cat: 'building', props: ['Solid', 'Wood'] },
         [BLOCK.LEAVES]: { cat: 'natural', props: ['Solid', 'Foliage'] },
         [BLOCK.WATER]: { cat: 'natural', props: ['Fluid', 'Source'] },
@@ -667,7 +700,7 @@
         return sum / norm;
       }
 
-      const TILE_PX = 16, ATLAS_COLS = 16, ATLAS_ROWS = 2;
+      const TILE_PX = 16, ATLAS_COLS = 16, ATLAS_ROWS = 4;
       const atlasCanvas = document.createElement('canvas');
       atlasCanvas.width = ATLAS_COLS * TILE_PX;
       atlasCanvas.height = ATLAS_ROWS * TILE_PX;
@@ -803,6 +836,133 @@
         const t = (15 - y) / 9;
         return rgb(124 + t * 44, 152 + t * 38, 66 + t * 18);
       });
+      fillTile(TILE.SPRUCE_LOG, (x, y) => {
+        const stripe = (x % 4 === 0) ? -14 : (x % 4 === 2) ? 8 : 0;
+        const n = hash2(x, Math.floor(y / 2), 51) * 16;
+        return rgb(70 + stripe + n, 48 + stripe * 0.7 + n * 0.7, 30 + stripe * 0.5 + n * 0.45);
+      });
+      fillTile(TILE.SPRUCE_LEAVES, (x, y) => {
+        const n = hash2(x, y, 52);
+        if (n > 0.78) return rgb(52, 102, 74);
+        if (n > 0.35) return rgb(34, 72, 52);
+        return rgb(18, 42, 30);
+      });
+      fillTile(TILE.STONE_BRICKS, (x, y) => {
+        const row = Math.floor(y / 8);
+        const mortY = (y % 8 === 0);
+        const mortX = ((x + (row % 2) * 8) % 16 === 0);
+        if (mortY || mortX) return rgb(78, 80, 84);
+        const bevel = (y % 8 === 1 || (x + (row % 2) * 8) % 16 === 1) ? 14 : (y % 8 === 7 ? -12 : 0);
+        const n = hash2(x, y, 60) * 16;
+        const v = 122 + bevel + n;
+        return rgb(v, v + 1, v + 3);
+      });
+      fillTile(TILE.MOSSY_COBBLE, (x, y) => {
+        const cx = (x + (Math.floor(y / 4) % 2) * 3) % 8;
+        const cy = y % 4;
+        const gap = (cx === 0 || cy === 0);
+        const moss = hash2(x, y, 61) > (gap ? 0.25 : 0.62);
+        if (moss) {
+          const g = 104 + hash2(x, y, 62) * 42;
+          return rgb(56 + g * 0.2, g, 42 + g * 0.15);
+        }
+        if (gap) return rgb(64, 66, 68);
+        const v = 108 + hash2(x, y, 63) * 34;
+        return rgb(v, v, v + 2);
+      });
+      fillTile(TILE.SANDSTONE_SIDE, (x, y) => {
+        const band = (y <= 2) ? 14 : (y === 3) ? -14 : (y === 10 || y === 11) ? -8 : 0;
+        const n = hash2(x, y, 64) * 14;
+        return rgb(208 + band + n, 192 + band + n * 0.9, 142 + band * 0.8 + n * 0.6);
+      });
+      fillTile(TILE.SANDSTONE_TOP, (x, y) => {
+        const rim = (x === 0 || y === 0 || x === 15 || y === 15) ? -10 : 6;
+        const n = hash2(x, y, 65) * 14;
+        return rgb(218 + rim + n, 204 + rim + n * 0.9, 154 + rim * 0.8 + n * 0.6);
+      });
+      fillTile(TILE.SPRUCE_PLANKS, (x, y) => {
+        const seam = (y % 4 === 0) || (x === ((Math.floor(y / 4) * 5 + 3) % 16));
+        if (seam) return rgb(62, 42, 24);
+        const grain = hash2(Math.floor(x / 2), y, 66) * 18;
+        return rgb(104 + grain, 72 + grain * 0.72, 42 + grain * 0.45);
+      });
+      fillTile(TILE.PALM_PLANKS, (x, y) => {
+        const seam = (y % 4 === 0) || (x === ((Math.floor(y / 4) * 7 + 2) % 16));
+        if (seam) return rgb(138, 106, 62);
+        const grain = hash2(Math.floor(x / 2), y, 67) * 18;
+        return rgb(198 + grain, 162 + grain * 0.8, 106 + grain * 0.55);
+      });
+      fillTile(TILE.BOOKSHELF, (x, y) => {
+        if (y <= 1 || y >= 14 || y === 7 || y === 8) {
+          const n = hash2(x, y, 68) * 14;
+          return rgb(146 + n, 108 + n * 0.7, 64 + n * 0.45);
+        }
+        if (x === 0 || x === 15) return rgb(118, 84, 48);
+        const slot = Math.floor((x - 1) / 2);
+        const shelf = y < 7 ? 0 : 1;
+        const pick = hash2(slot, shelf, 69);
+        const shade = (x % 2 === 1) ? 14 : -10;
+        if (y === 2 && hash2(slot, shelf, 70) > 0.65) return rgb(42, 30, 22);
+        if (pick < 0.25) return rgb(168 + shade, 48 + shade * 0.3, 44);
+        if (pick < 0.50) return rgb(52, 92 + shade, 152 + shade);
+        if (pick < 0.75) return rgb(58, 128 + shade, 64);
+        return rgb(198 + shade, 164 + shade * 0.6, 86);
+      });
+      fillTile(TILE.CRAFTING_TOP, (x, y) => {
+        if (x === 0 || y === 0 || x === 15 || y === 15) return rgb(96, 62, 34);
+        const gx = (x === 5 || x === 10);
+        const gy = (y === 5 || y === 10);
+        if (gx || gy) return rgb(82, 52, 28);
+        const n = hash2(x, y, 71) * 16;
+        return rgb(156 + n, 112 + n * 0.7, 64 + n * 0.45);
+      });
+      fillTile(TILE.CRAFTING_SIDE, (x, y) => {
+        if (y <= 2) return rgb(104, 68, 38);
+        if (y >= 13) return rgb(124, 84, 46);
+        const tool = (x >= 3 && x <= 5 && y >= 5 && y <= 10) || (x >= 10 && x <= 12 && y >= 5 && y <= 11);
+        if (tool) return (y <= 7) ? rgb(162, 166, 174) : rgb(86, 56, 30);
+        const n = hash2(x, y, 72) * 14;
+        return rgb(164 + n, 120 + n * 0.7, 72 + n * 0.45);
+      });
+      fillTile(TILE.FURNACE_FRONT, (x, y) => {
+        if (x === 0 || y === 0 || x === 15 || y === 15) return rgb(76, 78, 82);
+        const topVent = (x >= 4 && x <= 11 && y >= 3 && y <= 5);
+        const hearth = (x >= 4 && x <= 11 && y >= 8 && y <= 13);
+        if (topVent) return rgb(34, 34, 38);
+        if (hearth) {
+          const glow = (y >= 11 && x >= 5 && x <= 10) ? 1 : 0;
+          return glow ? rgb(238, 126, 34) : rgb(28, 26, 30);
+        }
+        const n = hash2(x, y, 73) * 20;
+        const v = 112 + n;
+        return rgb(v, v, v + 2);
+      });
+      fillTile(TILE.FURNACE_SIDE, (x, y) => {
+        if (x === 0 || y === 0 || x === 15 || y === 15) return rgb(76, 78, 82);
+        const n = hash2(x, y, 74) * 24;
+        const v = 108 + n;
+        return rgb(v, v, v + 2);
+      });
+      fillTile(TILE.FURNACE_TOP, (x, y) => {
+        if (x === 0 || y === 0 || x === 15 || y === 15) return rgb(72, 74, 78);
+        if (x >= 2 && x <= 13 && y >= 2 && y <= 13 && (x === 2 || x === 13 || y === 2 || y === 13)) return rgb(86, 88, 92);
+        const n = hash2(x, y, 75) * 18;
+        const v = 98 + n;
+        return rgb(v, v, v + 2);
+      });
+      fillTile(TILE.OBSIDIAN, (x, y) => {
+        const n = hash2(x, y, 76);
+        if (n > 0.86) return rgb(74, 46, 118);
+        if (n > 0.62) return rgb(38, 22, 62);
+        return rgb(16, 10, 26);
+      });
+      fillTile(TILE.LANTERN, (x, y) => {
+        const frame = (x <= 1 || x >= 14 || y <= 1 || y >= 14 || y === 7 || x === 7 || x === 8);
+        if (frame) return rgb(44, 48, 56);
+        const core = (x >= 4 && x <= 11 && y >= 4 && y <= 11);
+        if (core) return rgb(255, 232, 138);
+        return rgb(242, 168, 58);
+      });
 
       const atlasTexture = new THREE.CanvasTexture(atlasCanvas);
       atlasTexture.magFilter = THREE.NearestFilter;
@@ -824,7 +984,7 @@
           ctx.drawImage(atlasCanvas, (ti % ATLAS_COLS) * TILE_PX, Math.floor(ti / ATLAS_COLS) * TILE_PX, TILE_PX, TILE_PX, w * 0.08, h * 0.06, w * 0.84, h * 0.88);
           return;
         }
-        const topTile = def.tiles.all ?? def.tiles.top, sideTile = def.tiles.all ?? def.tiles.side;
+        const topTile = def.tiles.all ?? def.tiles.top, sideTile = def.tiles.all ?? def.tiles.front ?? def.tiles.side;
         const drawFace = (tileIdx, pts, shade) => {
           const sx = (tileIdx % ATLAS_COLS) * TILE_PX, sy = Math.floor(tileIdx / ATLAS_COLS) * TILE_PX;
           const tmp = document.createElement('canvas'); tmp.width = TILE_PX; tmp.height = TILE_PX;
@@ -1142,7 +1302,7 @@
         const faces = [
           def.tiles.all ?? def.tiles.side, def.tiles.all ?? def.tiles.side,
           def.tiles.all ?? def.tiles.top,  def.tiles.all ?? def.tiles.bottom,
-          def.tiles.all ?? def.tiles.side, def.tiles.all ?? def.tiles.side,
+          def.tiles.all ?? def.tiles.front ?? def.tiles.side, def.tiles.all ?? def.tiles.side,
         ];
         for (let f = 0; f < 6; f++) {
           const [u0, v0, u1, v1] = tileUV(faces[f]);
@@ -1179,15 +1339,18 @@
         const moist = fbm2D(x - 600, z + 700, worldSeed + 303, 2, 0.0045);
         const detail = fbm2D(x, z, worldSeed + 404, 4, 0.016);
 
-        let biome = 'Plains', baseH = 19.0, amp = 3.2;
+        let biome = 'Plains', baseH = 27.0, amp = 3.2;
         if (cont < 0.37) {
           biome = 'Ocean';
-          baseH = 10.5 + (cont / 0.37) * 5.0;
-          amp = 1.8;
-        } else if (cont < 0.42) {
+          const d = cont / 0.37; // 0 = deep abyss, 1 = shallow coastal shelf
+          const shelf = d * d;
+          baseH = 7.0 + shelf * 16.0; // deep oceans y=7..23 under SEA_LEVEL=24
+          amp = 2.4 + (1.0 - d) * 2.0;
+        } else if (cont < 0.445) {
           biome = 'Beach';
-          baseH = 15.6 + ((cont - 0.37) / 0.05) * 2.2;
-          amp = 1.4;
+          const bt = (cont - 0.37) / 0.075;
+          baseH = 22.8 + bt * 4.8; // wider gentle sandy slope y=22.8..27.6
+          amp = 1.5;
         } else if (cont > 0.59) {
           biome = 'Mountains';
           const t = Math.min(1.0, (cont - 0.59) / 0.34);
@@ -1195,20 +1358,42 @@
           const rn = fbm2D(x, z, worldSeed + 505, 3, 0.0085);
           const r = 1.0 - Math.abs(rn * 2.0 - 1.0);
           const ridge = r * r; // crisp ridged crests & broad valleys
-          baseH = 21.0 + m * (20.0 + ridge * 30.0); // medium Minecraft peaks ~y=52..76
+          baseH = 29.0 + m * (20.0 + ridge * 30.0); // medium Minecraft peaks ~y=60..84
           amp = 6.0 + m * (10.0 + ridge * 8.0);
         } else if (temp > 0.60 && moist < 0.48) {
           biome = 'Desert';
-          baseH = 18.8;
-          amp = 3.6;
+          baseH = 27.2;
+          amp = 3.8;
         } else if (moist > 0.50) {
           biome = 'Forest';
-          baseH = 19.8;
-          amp = 5.0;
+          baseH = 28.4;
+          amp = 5.2;
         } else {
           biome = 'Plains';
-          baseH = 18.6;
-          amp = 2.8;
+          baseH = 27.0;
+          amp = 3.0;
+        }
+        // Inland lakes in Plains & Forest basins away from ocean coasts
+        if ((biome === 'Plains' || biome === 'Forest') && cont >= 0.46 && cont <= 0.58) {
+          const lakeN = fbm2D(x, z, worldSeed + 719, 2, 0.012);
+          if (lakeN < 0.28) {
+            const lt = (0.28 - lakeN) / 0.28;
+            const carve = lt * lt * (3.0 - 2.0 * lt);
+            baseH -= carve * 9.5; // smoothly carves natural inland lakes below SEA_LEVEL=24
+            amp *= (1.0 - carve * 0.55);
+          }
+        }
+        // Winding rivers cutting through lowlands & linking inland basins to the sea
+        if (cont >= 0.40 && cont <= 0.62 && biome !== 'Mountains') {
+          const rivN = fbm2D(x + 2100, z - 1400, worldSeed + 823, 3, 0.0046);
+          const rivD = Math.abs(rivN * 2.0 - 1.0);
+          if (rivD < 0.055) {
+            const rt = 1.0 - (rivD / 0.055);
+            const carve = rt * rt * (3.0 - 2.0 * rt);
+            const riverTarget = SEA_LEVEL - 3.8;
+            baseH = baseH + (riverTarget - baseH) * carve;
+            amp *= (1.0 - carve * 0.72);
+          }
         }
 
         const height = Math.max(4, Math.min(WORLD_Y - 3, Math.round(baseH + (detail - 0.48) * amp * 1.9)));
@@ -1277,9 +1462,10 @@
               if (y === 0) { voxels[localIdx(lx, y, lz)] = BLOCK.BEDROCK; continue; }
               let solid = sampleD(lx, y, lz) > 0;
               // Simple 1.12.1-style cave carving below surface
-              if (solid && y > 3 && y < b.height - 3 && y < 22) {
+              if (solid && y > 3 && y < b.height - 2 && y < 32) {
                 const cave = noise3D(wx * 0.085, y * 0.11, wz * 0.085, worldSeed + 808);
-                if (cave > 0.72) solid = false;
+                if (cave > 0.70 || (y <= 14 && cave > 0.65)) solid = false;
+                else if (y <= 30 && Math.abs(fbm2D(wx, wz, worldSeed + 887, 2, 0.011) * 2.0 - 1.0) < 0.020) solid = false; // deep ravine
               }
               if (solid) {
                 voxels[localIdx(lx, y, lz)] = BLOCK.STONE;
@@ -1290,7 +1476,7 @@
             // 3. Surface Decorator pass
             for (let y = WORLD_Y - 2; y >= 1; y--) {
               if (voxels[localIdx(lx, y, lz)] === BLOCK.STONE && (y === WORLD_Y - 2 || voxels[localIdx(lx, y + 1, lz)] === BLOCK.AIR)) {
-                if (b.biome === 'Mountains' && y >= 50 + Math.round(fbm2D(wx, wz, worldSeed + 617, 2, 0.045) * 6)) {
+                if (b.biome === 'Mountains' && y >= 58 + Math.round(fbm2D(wx, wz, worldSeed + 617, 2, 0.045) * 6)) {
                   voxels[localIdx(lx, y, lz)] = BLOCK.SNOW;
                 } else if (b.biome === 'Desert' || b.biome === 'Beach' || y <= SEA_LEVEL) {
                   const isBeachShore = (b.biome === 'Beach' || y <= SEA_LEVEL + 1);
@@ -1300,8 +1486,8 @@
                   for (let d = 1; d <= 2 && y - d >= 1; d++) {
                     if (voxels[localIdx(lx, y - d, lz)] === BLOCK.STONE) voxels[localIdx(lx, y - d, lz)] = surfBlock === BLOCK.GRAVEL && d === 1 ? BLOCK.GRAVEL : BLOCK.SAND;
                   }
-                } else if (b.biome === 'Mountains' && y >= 33 + Math.round(fbm2D(wx, wz, worldSeed + 629, 2, 0.045) * 9) + (hash2(wx, wz, worldSeed + 631) > 0.55 ? 2 : 0)) {
-                  voxels[localIdx(lx, y, lz)] = (hash2(wx, wz, worldSeed + 633) > 0.88 && y <= 40) ? BLOCK.GRAVEL : BLOCK.STONE;
+                } else if (b.biome === 'Mountains' && y >= 41 + Math.round(fbm2D(wx, wz, worldSeed + 629, 2, 0.045) * 9) + (hash2(wx, wz, worldSeed + 631) > 0.55 ? 2 : 0)) {
+                  voxels[localIdx(lx, y, lz)] = (hash2(wx, wz, worldSeed + 633) > 0.88 && y <= 48) ? BLOCK.GRAVEL : BLOCK.STONE;
                 } else {
                   voxels[localIdx(lx, y, lz)] = BLOCK.GRASS;
                   for (let d = 1; d <= 3 && y - d >= 1; d++) {
@@ -1311,13 +1497,18 @@
               }
             }
 
-            // 3b. Ore pass strictly on buried stone (never exposed on grass, sand, seabed, or cliff tops)
+            // 3b. Ore pass strictly on buried stone + rare cave glowstone pockets & cave springs
             for (let y = 1; y < topY - 2 && y < WORLD_Y - 2; y++) {
               const id = voxels[localIdx(lx, y, lz)];
-              if (id !== BLOCK.STONE || voxels[localIdx(lx, y + 1, lz)] === BLOCK.AIR) continue;
+              if (id !== BLOCK.STONE) continue;
+              if (voxels[localIdx(lx, y + 1, lz)] === BLOCK.AIR) continue;
               const ore = hash3(wx, y, wz, worldSeed + 909);
-              if (y <= 6 && ore > 0.968) voxels[localIdx(lx, y, lz)] = BLOCK.DIAMOND_ORE;
-              else if (y <= 11 && ore > 0.952) voxels[localIdx(lx, y, lz)] = BLOCK.GOLD_ORE;
+              if (y >= 4 && y <= 20 && y >= 2 && voxels[localIdx(lx, y - 1, lz)] === BLOCK.AIR && ore > 0.986) {
+                voxels[localIdx(lx, y, lz)] = BLOCK.GLOWSTONE;
+              } else if (y >= 10 && y <= 23 && lx > 0 && lx < CHUNK_SIZE - 1 && ore > 0.996 && voxels[localIdx(lx + 1, y, lz)] === BLOCK.AIR) {
+                voxels[localIdx(lx, y, lz)] = BLOCK.WATER; // rare underground cave spring
+              } else if (y <= 10 && ore > 0.968) voxels[localIdx(lx, y, lz)] = BLOCK.DIAMOND_ORE;
+              else if (y <= 18 && ore > 0.952) voxels[localIdx(lx, y, lz)] = BLOCK.GOLD_ORE;
               else if (ore > 0.93) voxels[localIdx(lx, y, lz)] = BLOCK.COAL_ORE;
             }
 
@@ -1359,7 +1550,8 @@
           for (let lz = 2; lz < CHUNK_SIZE - 2; lz++) {
             const b = biomes[lx + lz * CHUNK_SIZE];
             const isPalmBiome = b.biome === 'Beach';
-            const prob = b.biome === 'Forest' ? 0.945 : b.biome === 'Plains' ? 0.99 : isPalmBiome ? 0.968 : 1.0;
+            const isSpruceBiome = b.biome === 'Mountains';
+            const prob = b.biome === 'Forest' ? 0.945 : b.biome === 'Plains' ? 0.99 : isPalmBiome ? 0.968 : isSpruceBiome ? 0.958 : 1.0;
             if (prob >= 1.0) continue;
             const wx = x0 + lx, wz = z0 + lz;
             if (Math.hypot(wx - 4, wz + 4) < 7) continue; // keep starter cabin clear
@@ -1367,9 +1559,29 @@
               let sy = -1;
               for (let y = WORLD_Y - 8; y > SEA_LEVEL; y--) {
                 const sb = voxels[localIdx(lx, y, lz)];
-                if (isPalmBiome ? (sb === BLOCK.SAND && y <= SEA_LEVEL + 6) : (sb === BLOCK.GRASS && y > SEA_LEVEL + 1)) { sy = y + 1; break; }
+                if (isPalmBiome ? (sb === BLOCK.SAND && y <= SEA_LEVEL + 6) : isSpruceBiome ? (sb === BLOCK.GRASS && y >= 32 && y <= 44) : (sb === BLOCK.GRASS && y > SEA_LEVEL + 1)) { sy = y + 1; break; }
               }
-              if (sy > 0 && isPalmBiome) {
+              if (sy > 0 && isSpruceBiome) {
+                // Tall conifer spruce tree on mountain foothills (y=32..44)
+                const th = 7 + Math.floor(hash2(wx, wz, worldSeed + 131) * 4);
+                for (let i = 0; i < th && sy + i < WORLD_Y - 2; i++) voxels[localIdx(lx, sy + i, lz)] = BLOCK.SPRUCE_LOG;
+                const setSp = (tx, ty, tz) => {
+                  if (tx >= 0 && tx < CHUNK_SIZE && tz >= 0 && tz < CHUNK_SIZE && ty >= 1 && ty < WORLD_Y - 1 && voxels[localIdx(tx, ty, tz)] === BLOCK.AIR) {
+                    voxels[localIdx(tx, ty, tz)] = BLOCK.SPRUCE_LEAVES;
+                  }
+                };
+                const base = sy + 2;
+                const top = Math.min(WORLD_Y - 2, sy + th);
+                for (let ty = base; ty <= top; ty++) {
+                  const hFromTop = top - ty;
+                  const r = hFromTop === 0 ? 0 : (hFromTop % 2 === 1 ? (hFromTop >= 5 ? 2 : 1) : (hFromTop >= 4 ? 1 : 0));
+                  for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+                    if (r >= 2 && Math.abs(dx) === r && Math.abs(dz) === r) continue;
+                    setSp(lx + dx, ty, lz + dz);
+                  }
+                }
+                setSp(lx, Math.min(WORLD_Y - 1, top + 1), lz);
+              } else if (sy > 0 && isPalmBiome) {
                 // Leaning tropical palm tree kept safely inside chunk bounds
                 const th = 5 + Math.floor(hash2(wx, wz, worldSeed + 91) * 3);
                 const ldir = Math.floor(hash2(wx, wz, worldSeed + 93) * 4);
@@ -2105,7 +2317,7 @@
                   anyMergeable = true;
                 } else {
                   const tgt = def.transparent ? scratchTrans : scratchSolid;
-                  const tr = tileUV(def.tiles.all ?? def.tiles[face.type]);
+                  const tr = tileUV(def.tiles.all ?? (face.dir[2] === 1 && def.tiles.front !== undefined ? def.tiles.front : def.tiles[face.type]));
                   const b = tgt.vc;
                   for (let i = 0; i < 4; i++) {
                     const c = face.corners[i], lt = _cl[i];
@@ -2149,7 +2361,7 @@
                 const id = gId[startIdx];
                 const def = BLOCK_DEFS[id];
                 const tgt = def.transparent ? scratchTrans : scratchSolid;
-                const tr = tileUV(def.tiles.all ?? def.tiles[face.type]);
+                const tr = tileUV(def.tiles.all ?? (face.dir[2] === 1 && def.tiles.front !== undefined ? def.tiles.front : def.tiles[face.type]));
                 const sky = gSky[startIdx], blk = gBlk[startIdx], sh = face.shade * gAo[startIdx];
                 let lx, y, lz;
                 if (fi === 0) { lx = u; y = s; lz = 15 - v; }
@@ -2190,8 +2402,8 @@
       function biomeColAt(wx, wz, h) {
         if (h <= SEA_LEVEL) return { y: SEA_LEVEL + 0.99, col: BIOME_COLORS.Ocean, isWater: true };
         const b = sampleBiome(wx, wz);
-        if (h >= 53 && b.biome === 'Mountains') return { y: h + 1, col: BIOME_COLORS.SnowPeaks, isWater: false };
-        if (b.biome === 'Mountains' && h >= 36) return { y: h + 1, col: BIOME_COLORS.Mountains, isWater: false };
+        if (h >= 61 && b.biome === 'Mountains') return { y: h + 1, col: BIOME_COLORS.SnowPeaks, isWater: false };
+        if (b.biome === 'Mountains' && h >= 44) return { y: h + 1, col: BIOME_COLORS.Mountains, isWater: false };
         return { y: h + 1, col: BIOME_COLORS[b.biome] || BIOME_COLORS.Plains, isWater: false };
       }
 
@@ -2526,14 +2738,16 @@
               for (let y = 0; y < WORLD_Y - 1; y++) {
                 if (y === 0) { voxels[localIdx(lx, y, lz)] = BLOCK.BEDROCK; continue; }
                 let solid = sampleD(lx, y, lz) > 0;
-                if (solid && y > 3 && y < b.height - 3 && y < 22) {
-                  if (noise3D(wx * 0.085, y * 0.11, wz * 0.085, worldSeed + 808) > 0.72) solid = false;
+                if (solid && y > 3 && y < b.height - 2 && y < 32) {
+                  const cN = noise3D(wx * 0.085, y * 0.11, wz * 0.085, worldSeed + 808);
+                  if (cN > 0.70 || (y <= 14 && cN > 0.65)) solid = false;
+                  else if (y <= 30 && Math.abs(fbm2D(wx, wz, worldSeed + 887, 2, 0.011) * 2.0 - 1.0) < 0.020) solid = false;
                 }
                 if (solid) { voxels[localIdx(lx, y, lz)] = BLOCK.STONE; topY = y; }
               }
               for (let y = WORLD_Y - 2; y >= 1; y--) {
                 if (voxels[localIdx(lx, y, lz)] === BLOCK.STONE && (y === WORLD_Y - 2 || voxels[localIdx(lx, y + 1, lz)] === BLOCK.AIR)) {
-                  if (b.biome === 'Mountains' && y >= 50 + Math.round(fbm2D(wx, wz, worldSeed + 617, 2, 0.045) * 6)) {
+                  if (b.biome === 'Mountains' && y >= 58 + Math.round(fbm2D(wx, wz, worldSeed + 617, 2, 0.045) * 6)) {
                     voxels[localIdx(lx, y, lz)] = BLOCK.SNOW;
                   } else if (b.biome === 'Desert' || b.biome === 'Beach' || y <= SEA_LEVEL) {
                     const isBeachShore = (b.biome === 'Beach' || y <= SEA_LEVEL + 1);
@@ -2543,8 +2757,8 @@
                     for (let d = 1; d <= 2 && y - d >= 1; d++) {
                       if (voxels[localIdx(lx, y - d, lz)] === BLOCK.STONE) voxels[localIdx(lx, y - d, lz)] = surfBlock === BLOCK.GRAVEL && d === 1 ? BLOCK.GRAVEL : BLOCK.SAND;
                     }
-                  } else if (b.biome === 'Mountains' && y >= 33 + Math.round(fbm2D(wx, wz, worldSeed + 629, 2, 0.045) * 9) + (hash2(wx, wz, worldSeed + 631) > 0.55 ? 2 : 0)) {
-                    voxels[localIdx(lx, y, lz)] = (hash2(wx, wz, worldSeed + 633) > 0.88 && y <= 40) ? BLOCK.GRAVEL : BLOCK.STONE;
+                  } else if (b.biome === 'Mountains' && y >= 41 + Math.round(fbm2D(wx, wz, worldSeed + 629, 2, 0.045) * 9) + (hash2(wx, wz, worldSeed + 631) > 0.55 ? 2 : 0)) {
+                    voxels[localIdx(lx, y, lz)] = (hash2(wx, wz, worldSeed + 633) > 0.88 && y <= 48) ? BLOCK.GRAVEL : BLOCK.STONE;
                   } else {
                     voxels[localIdx(lx, y, lz)] = BLOCK.GRASS;
                     for (let d = 1; d <= 3 && y - d >= 1; d++) {
@@ -2555,10 +2769,15 @@
               }
               for (let y = 1; y < topY - 2 && y < WORLD_Y - 2; y++) {
                 const id = voxels[localIdx(lx, y, lz)];
-                if (id !== BLOCK.STONE || voxels[localIdx(lx, y + 1, lz)] === BLOCK.AIR) continue;
+                if (id !== BLOCK.STONE) continue;
+                if (voxels[localIdx(lx, y + 1, lz)] === BLOCK.AIR) continue;
                 const ore = hash3(wx, y, wz, worldSeed + 909);
-                if (y <= 6 && ore > 0.968) voxels[localIdx(lx, y, lz)] = BLOCK.DIAMOND_ORE;
-                else if (y <= 11 && ore > 0.952) voxels[localIdx(lx, y, lz)] = BLOCK.GOLD_ORE;
+                if (y >= 4 && y <= 20 && y >= 2 && voxels[localIdx(lx, y - 1, lz)] === BLOCK.AIR && ore > 0.986) {
+                  voxels[localIdx(lx, y, lz)] = BLOCK.GLOWSTONE;
+                } else if (y >= 10 && y <= 23 && lx > 0 && lx < CHUNK_SIZE - 1 && ore > 0.996 && voxels[localIdx(lx + 1, y, lz)] === BLOCK.AIR) {
+                  voxels[localIdx(lx, y, lz)] = BLOCK.WATER;
+                } else if (y <= 10 && ore > 0.968) voxels[localIdx(lx, y, lz)] = BLOCK.DIAMOND_ORE;
+                else if (y <= 18 && ore > 0.952) voxels[localIdx(lx, y, lz)] = BLOCK.GOLD_ORE;
                 else if (ore > 0.93) voxels[localIdx(lx, y, lz)] = BLOCK.COAL_ORE;
               }
               for (let y = 1; y <= SEA_LEVEL; y++) {
@@ -2601,7 +2820,8 @@
             for (let lz = 2; lz < CHUNK_SIZE - 2; lz++) {
               const b = biomes[lx + lz * CHUNK_SIZE];
               const isPalmBiome = b.biome === 'Beach';
-              const prob = b.biome === 'Forest' ? 0.945 : b.biome === 'Plains' ? 0.99 : isPalmBiome ? 0.968 : 1.0;
+              const isSpruceBiome = b.biome === 'Mountains';
+              const prob = b.biome === 'Forest' ? 0.945 : b.biome === 'Plains' ? 0.99 : isPalmBiome ? 0.968 : isSpruceBiome ? 0.958 : 1.0;
               if (prob >= 1.0) continue;
               const wx = x0 + lx, wz = z0 + lz;
               if (Math.hypot(wx - 4, wz + 4) < 7) continue;
@@ -2609,9 +2829,28 @@
                 let sy = -1;
                 for (let y = WORLD_Y - 8; y > SEA_LEVEL; y--) {
                   const sb = voxels[localIdx(lx, y, lz)];
-                  if (isPalmBiome ? (sb === BLOCK.SAND && y <= SEA_LEVEL + 6) : (sb === BLOCK.GRASS && y > SEA_LEVEL + 1)) { sy = y + 1; break; }
+                  if (isPalmBiome ? (sb === BLOCK.SAND && y <= SEA_LEVEL + 6) : isSpruceBiome ? (sb === BLOCK.GRASS && y >= 32 && y <= 44) : (sb === BLOCK.GRASS && y > SEA_LEVEL + 1)) { sy = y + 1; break; }
                 }
-                if (sy > 0 && isPalmBiome) {
+                if (sy > 0 && isSpruceBiome) {
+                  const th = 7 + Math.floor(hash2(wx, wz, worldSeed + 131) * 4);
+                  for (let i = 0; i < th && sy + i < WORLD_Y - 2; i++) voxels[localIdx(lx, sy + i, lz)] = BLOCK.SPRUCE_LOG;
+                  const setSp = (tx, ty, tz) => {
+                    if (tx >= 0 && tx < CHUNK_SIZE && tz >= 0 && tz < CHUNK_SIZE && ty >= 1 && ty < WORLD_Y - 1 && voxels[localIdx(tx, ty, tz)] === BLOCK.AIR) {
+                      voxels[localIdx(tx, ty, tz)] = BLOCK.SPRUCE_LEAVES;
+                    }
+                  };
+                  const base = sy + 2;
+                  const top = Math.min(WORLD_Y - 2, sy + th);
+                  for (let ty = base; ty <= top; ty++) {
+                    const hFromTop = top - ty;
+                    const r = hFromTop === 0 ? 0 : (hFromTop % 2 === 1 ? (hFromTop >= 5 ? 2 : 1) : (hFromTop >= 4 ? 1 : 0));
+                    for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+                      if (r >= 2 && Math.abs(dx) === r && Math.abs(dz) === r) continue;
+                      setSp(lx + dx, ty, lz + dz);
+                    }
+                  }
+                  setSp(lx, Math.min(WORLD_Y - 1, top + 1), lz);
+                } else if (sy > 0 && isPalmBiome) {
                   const th = 5 + Math.floor(hash2(wx, wz, worldSeed + 91) * 3);
                   const ldir = Math.floor(hash2(wx, wz, worldSeed + 93) * 4);
                   const ldx = ldir === 0 ? 1 : ldir === 1 ? -1 : 0;
@@ -2975,7 +3214,7 @@
         workerGenId++;
         lastPlayerCx = null; lastPlayerCz = null;
         // Pre-generate spawn ring immediately so opening frame is rich
-        player.pos.set(2.5, 24, 2.5);
+        player.pos.set(2.5, 34, 2.5);
         refreshStreamQueue(0, 0);
         processStreamBudget(12, 40);
         respawnPlayer();

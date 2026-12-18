@@ -1,168 +1,50 @@
-# VoxelCraft (v7.14)
+# VoxelCraft (v7.22)
 
-A procedural, Minecraft-inspired 3D voxel sandbox game built with **HTML, CSS, JavaScript, and Three.js r128** — featuring **100% procedural 16×16 pixel-art textures**, **Web Audio API synthesized sound effects**, an **infinite biome world**, **3-tier LOD streaming with `4×4` region batching**, **inline Web Workers**, **unified cross-chunk BFS lighting**, and **AO/light-aware greedy meshing**.
+Infinite 3D voxel sandbox built with Three.js r128 featuring 3-tier LOD, 4×4 region batching, Web Workers, unified cross-chunk BFS lighting, AO-aware greedy meshing, and procedural 16×16 textures.
 
-> No external image or audio files are used anywhere. Everything is generated procedurally at runtime.
+> **Play instantly:** Open `index.html` in a modern browser (or run `python3 -m http.server 8000`).  
+> Full setup and GitHub upload instructions are in [`docs/INSTRUCTIONS.md`](docs/INSTRUCTIONS.md).
 
----
+## Highlights (v7.15 – v7.22)
 
-## Quick Start (Play or Deploy)
+- **v7.22 — Building Pack & 16×4 Atlas**: Expanded atlas from `16×2` to `16×4` (64 slots; 46 used) and added `Stone Bricks`, `Mossy Cobblestone`, `Sandstone`, `Spruce Planks`, `Palm Planks`, `Bookshelf`, `Crafting Table`, directional `Furnace`, `Obsidian`, and glowing `Lantern`.
+- **v7.21 — Caves, Rivers & Alpine Conifers**: Deeper caves/vertical ravines (`y <= 30`), rare glowstone pockets & cave waterfalls, winding rivers carved below sea level, and tall conical spruce trees on mountain foothills (`y = 32..44`).
+- **v7.20 — Tall World & Deep Oceans**: Raised `WORLD_Y = 96`, `SEA_LEVEL = 24`, `CLOUD_HEIGHT = 168`, deeper quadratic ocean shelves, inland lakes, and ridged mountains.
+- **v7.19 — Beaches & 20-Min Day Cycle**: Added `Gravel`, `Palm Log`, `Palm Leaves`, flat `Pebbles`, `Dune Grass`, leaning palms, balanced flower-to-grass ratios, and a 20-minute daylight cycle.
+- **v7.18 — World-Life Flora & Ambient Particles**: Added wind-swaying `Tall Grass`, `Poppy`, `Dandelion`, `Dead Bush`, `Cactus`, daytime falling canopy leaves, and dusk/night fireflies.
+- **v7.17 — Smooth Water & Flipbook Shimmer**: Exact 7-block spread, `7/8` recessed source tops, corner-interpolated water heights, internal face culling, and stepped flipbook animation.
+- **v7.16 — Higher Sky & Minecraft-Style Water**: Raised clouds (`CLOUD_SPAN = 1536`), flowing water draining, and infinite water source creation.
+- **v7.15 — Performance Pass**: Pixel-ratio cap (`1.5`), zero-allocation corner light sampling, shared `4.5ms` streaming frame budget, shader sky-curve hoisting, cached DOM refs, and particle material cleanup.
 
-- **Instant Play (Zero Build Step):** Open `index.html` directly in any modern browser — or enable **GitHub Pages** pointing at the repository root (`main` branch, `/ (root)`).
-- **Local Dev Server (ES Modules):**
-  ```bash
-  npm start        # runs python3 -m http.server 8000
-  # or
-  npm run dev      # runs npx serve .
-  ```
-  Then open `http://localhost:8000`.
-
----
-
-## How the Game Works
-
-### 1. Infinite Terrain & Biome Generation (`16×48×16` Chunks)
-- **Chunk Geometry:** Each chunk stores `16 × 48 × 16 = 12,288` voxels in a flat `Uint8Array`, indexed via bitwise shifts (`lx + ((lz + (y << 4)) << 4)`). `SEA_LEVEL = 16`, `WORLD_Y = 48`, and `CLOUD_HEIGHT = 82`.
-- **Packed Integer Chunk Keys:** Chunks are keyed by `((cx + 32768) * 65536) + (cz + 32768)` instead of string concatenation (`"${cx},${cz}"`), eliminating heap allocations during tight lookups.
-- **2D Climate Biomes:** Uses multi-octave 2D value noise (`cont`, `temp`, `moist`, `detail`) to classify **Ocean, Beach, Plains, Forest, Desert, and Mountains** (with `BLOCK.SNOW` peaks at `y >= 34`).
-- **3D Density Terrain & Caves:** A coarse `5×13×5` 3D density grid is trilinearly interpolated to `16×48×16`, carving pocket caves below the surface.
-- **Surface Decorator & Buried Ores:** Places grass/dirt, sand, stone cliffs, and snow first, then injects `COAL_ORE`, `GOLD_ORE`, and `DIAMOND_ORE` strictly inside buried stone (`y < topY - 2`, not exposed to air).
-- **Deterministic Features:** Oak trees stay within chunk bounds; a starter cabin spawns in chunk `(0, -1)` near `(0, 0)`. Player edits are overlaid persistently via `blockEdits`.
-
-### 2. Unified Cross-Chunk BFS Lighting & Ambient Occlusion (v7.7)
-- **0–10 Sky & Block Light:** Custom `ShaderMaterial` drives smooth per-vertex lighting (`aSky`, `aBlock`, `aShade`) with warm torchlight tinting, cool sky/night tinting, and 4-neighbor corner ambient occlusion (AO) with diagonal quad flipping.
-- **Multi-Chunk BFS (`recomputeLightingForChunks`):** Whenever a block or torch changes near a chunk edge (within `LIGHT_MAX = 10` blocks), the edited chunk **and** all affected cardinal/corner neighbors are cleared together first, seeded strictly from internal lights and **outer** (non-affected) loaded chunk borders, and flooded in **one shared world-coordinate BFS**. All affected meshes rebuild *after* lighting converges—eliminating both dark border seams and stale ghost-light reflection.
-
-### 3. 3-Tier LOD Streaming & `4×4` Region Batching (v7.10 / v7.13)
-- **Independent Sliders:**
-  - `CH` (`5–32` chunks, green): Outer horizon render distance (`lod2`), dynamically scaling `camera.far` and exponential fog density.
-  - `LOD` (`0–32` chunks, blue): Full-detail LOD 0 radius. Middle LOD 1 ring auto-splits between `lod0` and `lod2`.
-- **LOD Tiers:**
-  - **LOD 0:** Full voxel geometry + `0–10` lighting + corner AO + greedy meshing.
-  - **LOD 1:** `4×4` merged colored columns with culled cliffs and aligned water height (`SEA_LEVEL + 0.99`).
-  - **LOD 2:** Coarse `4×4` grid heightmap mesh fading smoothly into fog.
-- **`4×4` Region Batching:** Up to 16 adjacent chunks (`cx >> 2, cz >> 2`) merge into a single `BufferGeometry` per material pass (`solid`, `trans`, or `lodMat`), with explicit `computeBoundingSphere()` for Three.js frustum culling. At `CH: 32, LOD: 32` (`3,287` chunks), this cut draw calls from **`~1,879` down to `~213–223` (~8.5× reduction)**.
-
-### 4. Off-Thread Web Worker Pool (v7.11 / v7.13)
-- **Inline Blob Workers:** Spawns `1–4` background workers (`navigator.hardwareConcurrency - 1`, capped at 4) directly from `index.html` using `Blob` + `URL.createObjectURL`, with automatic fallback to main-thread generation if Blob workers are blocked.
-- **Zero-Copy Transferable `ArrayBuffer`s:** Voxel arrays and LOD 1/2 typed buffers transfer ownership back to the main thread without cloning.
-- **Throttled Arrival Queues:** Incoming worker results buffer into `readyChunkQueue` and `readyLodQueue` and drain under tight per-frame caps (`3` LOD 0 chunks, `12` LOD 1/2 chunks, `3` cardinal border remeshes, `8` LOD 0 regions) to eliminate `0 FPS` streaming freezes.
-
-### 5. AO/Light-Aware Greedy Meshing & Fast Shaders (v7.12 / v7.14)
-- **Reusable Scratch `TypedArray`s:** `createMeshScratch()` writes into pre-allocated `Float32Array` / `Uint32Array` buffers instead of dynamic JS array `.push()` calls, avoiding GC spikes.
-- **Empty Sky Skipping:** Tracks `chunk.maxY` so the mesher skips empty air layers above terrain and trees.
-- **Greedy 2D Rectangle Merging:** For all 6 face directions, coplanar flat-lit faces with matching block ID and identical quantized `(sky, blk, ao)` values merge into single rectangular quads. Faces with lighting/AO gradients emit directly as `1×1` quads to preserve smooth falloff.
-- **GLSL Repeating Atlas UVs:** `aTileRect` + `fract(vUv)` tiles `16×16` pixel-art textures per block across merged quads with zero stretching and zero atlas bleeding (using `tileUV()`'s `0.002` padding).
-- **Fast Opaque Leaves:** `BLOCK.LEAVES` uses Minecraft Fast-graphics opaque rendering (`rgb(22, 54, 18)` interior pixels) so internal canopy faces cull, outer faces greedy-merge right into `solidMat`, the `cutoutMat` draw-call pass disappears, and GPU early-Z culling stays active (no `DoubleSide` or `discard` overdraw). Soft sky light still filters through canopies via `lightPassesThrough`.
-- **Early-Out Fog Shader:** Computes exponential fog first in the fragment shader and returns `uFogColor` immediately when `fog >= 0.99`, skipping `texture2D()`, `pow()`, and `smoothstep()` on fully fogged horizon pixels.
-
-### 6. Seamless Water, 2D Clouds & Movement
-- **Periodic Water Texture (v7.6):** `TILE.WATER` uses a strictly periodic `16×16` wave (`2π` over 16 pixels) to eliminate per-block ocean grid stripes.
-- **Seamless Ocean Borders (v7.8):** Solid submerged faces and water faces along unloaded chunk edges below `SEA_LEVEL` are culled during streaming; `dirtyBorderMeshes` queues already-loaded cardinal neighbors for remesh once new chunks arrive so sky-light attenuation and AO match cleanly.
-- **2D Tileable Clouds (v7.5):** Pre-generated `128×128` pixel cloud texture on an infinite scrolling `1152×1152` plane at `y = 82` (`CLOUD_HEIGHT`).
-- **Modern Movement & Controls:** Coyote time (`85ms`), jump buffering (`80–100ms`), weighted gravity (`32` ascending / `39` descending), `Ctrl`/double-tap `W` sprint with FOV kick (`72 → 81`), `Shift` sneak with ledge-clamp, figure-8 view bobbing, landing dip, and mouse-look sway.
-
----
-
-## Controls & HUD
-
-| Action | Input |
-| :--- | :--- |
-| Move / Look | `W A S D` + Click canvas for mouse look (`Esc` to pause) |
-| Jump / Ascend | `Space` |
-| Sprint | `Ctrl` or double-tap `W` |
-| Sneak / Descend | `Shift` |
-| Toggle Fly Mode | `F` |
-| Mine / Break Block | `Left Click` |
-| Place Block / Torch | `Right Click` or `P` |
-| Select Hotbar Slot | `1–9` or Mouse Wheel |
-| Creative Inventory | `I`, `E`, or `MORE` button (tabs, live search, drag-and-drop hotbar, hover `1–9` bind) |
-| Cycle Time of Day | `T` (Dawn / Day / Sunset / Night) |
-| Mute / Unmute Audio | `M` |
-| Render Distance | Top HUD / Pause Menu `CH` (`5–32`) & `LOD` (`0–32`) sliders |
-
-**Top HUD Readouts:** `XYZ`, `BIOME`, `TIME`, `LIGHT (0–10)`, `MODE (Walk/Fly)`, `LOD (0/1/2 chunk counts)`, and live **`FPS | DC <draw calls> | <triangles>t`**.
-
----
-
-## Repository Structure
+## Repository Layout
 
 ```text
 VoxelCraft/
-├── index.html                        # Complete standalone playable build (v7.14)
-├── package.json                      # Project metadata & local dev server scripts
-├── README.md                         # Full architecture, controls & changelog docs
-├── assets/
-│   └── voxelcraft/
-│       ├── models/block/             # Cube & tilted 3D torch geometry descriptors
-│       ├── shaders/
-│       │   ├── skybox.glsl.js        # BackSide sky dome, sun/moon discs & star grid
-│       │   └── voxel.glsl.js         # v7.14 repeating atlas UV + early-out fog shader
-│       └── textures/block/           # 16×16 procedural pixel-art tile modules (incl. snow.js, periodic water.js, fast oak_leaves.js)
+├── index.html                        # Standalone playable v7.22 build
+├── package.json                      # Version 7.22.0
+├── README.md
+├── docs/
+│   └── INSTRUCTIONS.md               # Local run, GitHub push, and modding guide
+├── assets/voxelcraft/
+│   ├── models/block/                 # cube, torch, cross_flora, flat_pebbles, flowing_water
+│   ├── shaders/                      # voxel.glsl.js, skybox.glsl.js
+│   └── textures/block/               # 46 procedural 16x16 tile modules + atlas.js
 └── src/
-    ├── blocks/
-    │   ├── definitions.js            # Block IDs, flags & material properties
-    │   └── registry.js               # Hotbar, palette & Creative Inventory metadata
-    ├── core/
-    │   ├── audio.js                  # Procedural Web Audio API SFX
-    │   ├── constants.js              # v7.14 world sizes, integer cKey & bitwise helpers
-    │   └── noise.js                  # Deterministic hash2/hash3, 2D/3D noise & fBM
-    ├── player/
-    │   ├── controller.js             # Movement, sprint, sneak, fly & camera bob/sway
-    │   ├── held_item.js              # First-person block & tilted 3D torch mesh
-    │   ├── physics.js                # AABB collision & weighted gravity
-    │   └── raycast.js                # DDA voxel raycast targeting
-    ├── render/
-    │   ├── engine.js                 # Three.js renderer, scene & camera setup
-    │   ├── particles.js              # Break particles & floating torch embers
-    │   └── sky.js                    # Day/night cycle & 2D tileable clouds
-    ├── ui/
-    │   ├── creative_inventory.js     # Searchable tabbed modal with drag-and-drop hotbar
-    │   ├── hotbar.js                 # 9-slot hotbar renderer
-    │   ├── hud.js                    # Coordinates, biome, light, LOD & FPS/DC readouts
-    │   ├── icon_renderer.js          # Offscreen 3D-style isometric block icons
-    │   ├── styles.css                # HUD, modal & responsive touch-control styles
-    │   └── touch_controls.js         # Coarse-pointer mobile touch pad
-    └── world/
-        ├── biome.js                  # v7 2D climate biome classifier & height predictor
-        ├── features/                 # Deterministic oak_tree.js & starter_cabin.js
-        ├── generator.js              # 5×13×5 density grid, caves, surface & buried ores
-        ├── lighting.js               # v7.7 unified multi-chunk BFS light engine
-        ├── lod_mesher.js             # v7.1 LOD 1 column & LOD 2 heightmap builders
-        ├── mesher.js                 # Greedy / culled voxel chunk meshing
-        ├── region_batcher.js         # v7.10/v7.13 4×4 region batching (LOD 0/1/2)
-        ├── water_flow.js             # BFS flowing water queue
-        ├── worker_pool.js            # v7.11/v7.13 inline Blob Web Worker pool
-        └── world.js                  # World state & persistent blockEdits overlay
+    ├── blocks/                       # registry.js, definitions.js
+    ├── core/                         # constants.js, noise.js, audio.js
+    ├── player/                       # controller, held_item, physics, raycast
+    ├── render/                       # engine, particles, sky
+    ├── ui/                           # hotbar, creative_inventory, hud, icon_renderer, styles
+    └── world/                        # biome, generator, lighting, mesher, lod_mesher, water_flow
 ```
 
----
+## Quick Start
 
-## Version History
+```bash
+python3 -m http.server 8000
+# Open http://localhost:8000
+```
 
-- **v7.14:** Fast opaque greedy-merged leaves (eliminates `DoubleSide`/`discard` overdraw and `cutoutMat` draw calls) + early-out fog shortcut (`fog >= 0.99`) in voxel fragment shader.
-- **v7.13:** `4×4` region batching for LOD 0 (`DC ~1,879 → ~213–223` at `CH: 32, LOD: 32`), throttled worker arrival queues (`readyChunkQueue`/`readyLodQueue`), and 4-cardinal neighbor border remeshing.
-- **v7.12:** AO/light-aware greedy meshing for flat-lit coplanar faces + GLSL `aTileRect` / `fract(vUv)` repeating atlas UVs.
-- **v7.11:** Inline Blob Web Worker pool (`1–4` workers) with zero-copy Transferable `ArrayBuffer`s.
-- **v7.10:** `4×4` region-merged LOD 1 & LOD 2 horizon meshes (up to 16× fewer distant draw calls).
-- **v7.9:** Live `FPS | DC | tri` HUD telemetry, packed integer chunk keys, bitwise indexing, `chunk.maxY` sky-skip, reusable scratch `TypedArray`s, and explicit `computeBoundingSphere()`.
-- **v7.8:** `dirtyBorderMeshes` neighbor remesh queue + submerged unloaded-border culling (eliminates ocean `16×16` grid lines).
-- **v7.7:** Unified multi-chunk BFS lighting (`recomputeLightingForChunks`) fixing chunk-border torch seams and ghost light.
-- **v7.6:** Strictly periodic `16×16` water texture wave + unloaded border water culling fix.
-- **v7.5:** Minecraft Fast-style infinite `128×128` 2D tileable pixel cloud layer at `y = 82`.
-- **v7.2–v7.4:** Independent `CH` (`5–32`) and `LOD` (`0–32`) sliders in HUD and pause menu.
-- **v7.1:** Buried-only ores, aligned LOD 1/2 water height, and safe canopy-free player spawn.
-- **v7:** Infinite climate-biome terrain, `5×13×5` 3D density grid, snow peaks, and 3-tier LOD streaming.
-- **v6:** Creative Inventory modal (tabs, live search, drag-and-drop hotbar, hover `1–9` bind).
-- **v5:** Wall-mounted tilted torches, held 3D torch mesh, modern movement physics (coyote time, jump buffer, sprint, sneak).
-- **v3–v4:** Custom GLSL skybox dome, square Sun/Moon, twinkling stars, `0–10` sky/block lighting, AO, and 3D torches.
-- **v1–v2:** Procedural texture atlas, face-culled chunks, DDA raycast, AABB physics, starter cabin, flowing water, day/night cycle, Web Audio SFX, and touch controls.
+## License
 
----
-
-## Pushing to GitHub (Drag & Drop)
-
-1. Extract `voxelcraft-v7.14-github.zip`.
-2. Open your GitHub repository (`https://github.com/RenTakenaka/VoxelCraft`).
-3. Drag and drop the extracted contents (`index.html`, `README.md`, `package.json`, `assets/`, `src/`) into the repo (or copy them over your local clone and commit).
-4. Commit and push — GitHub Pages serves `index.html` immediately.
+MIT
