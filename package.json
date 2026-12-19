@@ -1,7 +1,7 @@
 {
   "name": "voxelcraft",
-  "version": "7.46.0",
-  "description": "Infinite 3D voxel sandbox built with Three.js r128 \u2014 Minecraft-style Creative Inventory, Ashen 16x16 native textures, 88 blocks, zero-backend P2P multiplayer (PeerJS) with embedded 64x64 robot skin, F5 1st/3rd-person cameras & in-game chat with slash commands (v7.46)",
+  "version": "7.56.0",
+  "description": "Infinite 3D voxel sandbox built with Three.js r128 \u2014 Minecraft-style Creative Inventory, Ashen 16x16 native textures, 88 blocks, zero-backend P2P multiplayer (PeerJS) with embedded 64x64 robot skin, F5 1st/3rd-person cameras & in-game chat with slash commands (v7.47)",
   "type": "module",
   "scripts": {
     "dev": "npx serve .",
