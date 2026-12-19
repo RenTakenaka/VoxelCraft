@@ -1,3 +1,4 @@
+import { inject } from '@vercel/analytics';
 import { WORLD_X, WORLD_Z, LIGHT_MAX, REACH_DISTANCE } from './core/constants.js';
 import { AudioSys } from './core/audio.js';
 import { BLOCK, BLOCK_DEFS } from './blocks/registry.js';
@@ -18,6 +19,9 @@ import { showBlockToast, updateHud } from './ui/hud.js';
 import { renderHotbar } from './ui/hotbar.js';
 import { createCreativeInventory } from './ui/creative_inventory.js';
 import { setupTouchControls } from './ui/touch_controls.js';
+
+// Initialize Vercel Web Analytics
+inject();
 
 const canvasEl = document.getElementById('game-canvas');
 const { renderer, scene, camera, materials, highlightMesh } = createRenderEngine(canvasEl);
