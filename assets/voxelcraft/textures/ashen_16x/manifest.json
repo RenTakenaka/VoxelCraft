@@ -1,0 +1,422 @@
+{
+  "pack": "Ashen_16x",
+  "count": 83,
+  "total_bytes": 47823,
+  "tiles": {
+    "GRASS_TOP": {
+      "file": "grass_top.png",
+      "source": "grass_block_top.png",
+      "bytes": 378
+    },
+    "GRASS_SIDE": {
+      "file": "grass_side.png",
+      "source": "grass_block_side.png",
+      "bytes": 428
+    },
+    "DIRT": {
+      "file": "dirt.png",
+      "source": "dirt.png",
+      "bytes": 434
+    },
+    "STONE": {
+      "file": "stone.png",
+      "source": "stone.png",
+      "bytes": 305
+    },
+    "SAND": {
+      "file": "sand.png",
+      "source": "sand.png",
+      "bytes": 346
+    },
+    "GRAVEL": {
+      "file": "gravel.png",
+      "source": "gravel.png",
+      "bytes": 627
+    },
+    "LOG_TOP": {
+      "file": "log_top.png",
+      "source": "oak_log_top.png",
+      "bytes": 401
+    },
+    "LOG_SIDE": {
+      "file": "log_side.png",
+      "source": "oak_log.png",
+      "bytes": 296
+    },
+    "LEAVES": {
+      "file": "leaves.png",
+      "source": "oak_leaves.png",
+      "bytes": 454
+    },
+    "SPRUCE_LOG": {
+      "file": "spruce_log.png",
+      "source": "spruce_log.png",
+      "bytes": 370
+    },
+    "SPRUCE_LEAVES": {
+      "file": "spruce_leaves.png",
+      "source": "spruce_leaves.png",
+      "bytes": 494
+    },
+    "PALM_LOG": {
+      "file": "palm_log.png",
+      "source": "jungle_log.png",
+      "bytes": 383
+    },
+    "PALM_LEAVES": {
+      "file": "palm_leaves.png",
+      "source": "jungle_leaves.png",
+      "bytes": 497
+    },
+    "COBBLESTONE": {
+      "file": "cobblestone.png",
+      "source": "cobblestone.png",
+      "bytes": 557
+    },
+    "MOSSY_COBBLE": {
+      "file": "mossy_cobble.png",
+      "source": "mossy_cobblestone.png",
+      "bytes": 679
+    },
+    "PLANKS": {
+      "file": "planks.png",
+      "source": "oak_planks.png",
+      "bytes": 358
+    },
+    "SPRUCE_PLANKS": {
+      "file": "spruce_planks.png",
+      "source": "spruce_planks.png",
+      "bytes": 335
+    },
+    "DARK_OAK_PLANKS": {
+      "file": "dark_oak_planks.png",
+      "source": "dark_oak_planks.png",
+      "bytes": 337
+    },
+    "BIRCH_PLANKS": {
+      "file": "birch_planks.png",
+      "source": "birch_planks.png",
+      "bytes": 338
+    },
+    "PALM_PLANKS": {
+      "file": "palm_planks.png",
+      "source": "jungle_planks.png",
+      "bytes": 349
+    },
+    "BRICK": {
+      "file": "brick.png",
+      "source": "bricks.png",
+      "bytes": 414
+    },
+    "STONE_BRICKS": {
+      "file": "stone_bricks.png",
+      "source": "stone_bricks.png",
+      "bytes": 379
+    },
+    "MOSSY_STONE_BRICKS": {
+      "file": "mossy_stone_bricks.png",
+      "source": "mossy_stone_bricks.png",
+      "bytes": 601
+    },
+    "CRACKED_STONE_BRICKS": {
+      "file": "cracked_stone_bricks.png",
+      "source": "cracked_stone_bricks.png",
+      "bytes": 394
+    },
+    "CHISELED_STONE_BRICKS": {
+      "file": "chiseled_stone_bricks.png",
+      "source": "chiseled_stone_bricks.png",
+      "bytes": 359
+    },
+    "SANDSTONE_SIDE": {
+      "file": "sandstone_side.png",
+      "source": "sandstone.png",
+      "bytes": 387
+    },
+    "SANDSTONE_TOP": {
+      "file": "sandstone_top.png",
+      "source": "sandstone_top.png",
+      "bytes": 365
+    },
+    "CUT_SANDSTONE": {
+      "file": "cut_sandstone.png",
+      "source": "cut_sandstone.png",
+      "bytes": 334
+    },
+    "POLISHED_ANDESITE": {
+      "file": "polished_andesite.png",
+      "source": "polished_andesite.png",
+      "bytes": 299
+    },
+    "POLISHED_GRANITE": {
+      "file": "polished_granite.png",
+      "source": "polished_granite.png",
+      "bytes": 395
+    },
+    "POLISHED_DIORITE": {
+      "file": "polished_diorite.png",
+      "source": "polished_diorite.png",
+      "bytes": 345
+    },
+    "GLASS": {
+      "file": "glass.png",
+      "source": "glass.png",
+      "bytes": 340
+    },
+    "ICE": {
+      "file": "ice.png",
+      "source": "ice.png",
+      "bytes": 2244
+    },
+    "SNOW": {
+      "file": "snow.png",
+      "source": "snow.png",
+      "bytes": 340
+    },
+    "COAL_ORE": {
+      "file": "coal_ore.png",
+      "source": "coal_ore.png",
+      "bytes": 559
+    },
+    "GOLD_ORE": {
+      "file": "gold_ore.png",
+      "source": "gold_ore.png",
+      "bytes": 583
+    },
+    "DIAMOND_ORE": {
+      "file": "diamond_ore.png",
+      "source": "diamond_ore.png",
+      "bytes": 496
+    },
+    "GLOWSTONE": {
+      "file": "glowstone.png",
+      "source": "glowstone.png",
+      "bytes": 2069
+    },
+    "BEDROCK": {
+      "file": "bedrock.png",
+      "source": "bedrock.png",
+      "bytes": 514
+    },
+    "OBSIDIAN": {
+      "file": "obsidian.png",
+      "source": "obsidian.png",
+      "bytes": 377
+    },
+    "BOOKSHELF": {
+      "file": "bookshelf.png",
+      "source": "bookshelf.png",
+      "bytes": 588
+    },
+    "CRAFTING_TOP": {
+      "file": "crafting_top.png",
+      "source": "crafting_table_top.png",
+      "bytes": 549
+    },
+    "CRAFTING_SIDE": {
+      "file": "crafting_side.png",
+      "source": "crafting_table_side.png",
+      "bytes": 436
+    },
+    "FURNACE_FRONT": {
+      "file": "furnace_front.png",
+      "source": "furnace_front.png",
+      "bytes": 505
+    },
+    "FURNACE_SIDE": {
+      "file": "furnace_side.png",
+      "source": "furnace_side.png",
+      "bytes": 446
+    },
+    "FURNACE_TOP": {
+      "file": "furnace_top.png",
+      "source": "furnace_top.png",
+      "bytes": 357
+    },
+    "BARREL_SIDE": {
+      "file": "barrel_side.png",
+      "source": "barrel_side.png",
+      "bytes": 398
+    },
+    "BARREL_TOP": {
+      "file": "barrel_top.png",
+      "source": "barrel_top.png",
+      "bytes": 408
+    },
+    "HAY_SIDE": {
+      "file": "hay_side.png",
+      "source": "hay_block_side.png",
+      "bytes": 2291
+    },
+    "HAY_TOP": {
+      "file": "hay_top.png",
+      "source": "hay_block_top.png",
+      "bytes": 2420
+    },
+    "MELON_SIDE": {
+      "file": "melon_side.png",
+      "source": "melon_side.png",
+      "bytes": 334
+    },
+    "MELON_TOP": {
+      "file": "melon_top.png",
+      "source": "melon_top.png",
+      "bytes": 397
+    },
+    "PUMPKIN_SIDE": {
+      "file": "pumpkin_side.png",
+      "source": "pumpkin_side.png",
+      "bytes": 346
+    },
+    "JACK_FRONT": {
+      "file": "jack_front.png",
+      "source": "jack_o_lantern.png",
+      "bytes": 969
+    },
+    "PUMPKIN_TOP": {
+      "file": "pumpkin_top.png",
+      "source": "pumpkin_top.png",
+      "bytes": 469
+    },
+    "QUARTZ_BLOCK": {
+      "file": "quartz_block.png",
+      "source": "quartz_block_side.png",
+      "bytes": 326
+    },
+    "QUARTZ_PILLAR_SIDE": {
+      "file": "quartz_pillar_side.png",
+      "source": "quartz_pillar.png",
+      "bytes": 226
+    },
+    "QUARTZ_PILLAR_TOP": {
+      "file": "quartz_pillar_top.png",
+      "source": "quartz_pillar_top.png",
+      "bytes": 334
+    },
+    "PRISMARINE_BRICKS": {
+      "file": "prismarine_bricks.png",
+      "source": "prismarine_bricks.png",
+      "bytes": 322
+    },
+    "IRON_BLOCK": {
+      "file": "iron_block.png",
+      "source": "iron_block.png",
+      "bytes": 338
+    },
+    "GOLD_BLOCK": {
+      "file": "gold_block.png",
+      "source": "gold_block.png",
+      "bytes": 370
+    },
+    "DIAMOND_BLOCK": {
+      "file": "diamond_block.png",
+      "source": "diamond_block.png",
+      "bytes": 283
+    },
+    "EMERALD_BLOCK": {
+      "file": "emerald_block.png",
+      "source": "emerald_block.png",
+      "bytes": 406
+    },
+    "SEA_LANTERN": {
+      "file": "sea_lantern.png",
+      "source": "sea_lantern.png",
+      "bytes": 1129
+    },
+    "TERRACOTTA": {
+      "file": "terracotta.png",
+      "source": "terracotta.png",
+      "bytes": 360
+    },
+    "COPPER_BLOCK": {
+      "file": "copper_block.png",
+      "source": "copper_block.png",
+      "bytes": 350
+    },
+    "OXIDIZED_COPPER": {
+      "file": "oxidized_copper.png",
+      "source": "oxidized_copper.png",
+      "bytes": 343
+    },
+    "AMETHYST_BLOCK": {
+      "file": "amethyst_block.png",
+      "source": "amethyst_block.png",
+      "bytes": 681
+    },
+    "WOOL_WHITE": {
+      "file": "wool_white.png",
+      "source": "white_wool.png",
+      "bytes": 288
+    },
+    "WOOL_RED": {
+      "file": "wool_red.png",
+      "source": "red_wool.png",
+      "bytes": 298
+    },
+    "WOOL_BLUE": {
+      "file": "wool_blue.png",
+      "source": "blue_wool.png",
+      "bytes": 2237
+    },
+    "WOOL_GOLD": {
+      "file": "wool_gold.png",
+      "source": "yellow_wool.png",
+      "bytes": 282
+    },
+    "WOOL_GREEN": {
+      "file": "wool_green.png",
+      "source": "green_wool.png",
+      "bytes": 2204
+    },
+    "WOOL_PURPLE": {
+      "file": "wool_purple.png",
+      "source": "purple_wool.png",
+      "bytes": 2221
+    },
+    "WOOL_CYAN": {
+      "file": "wool_cyan.png",
+      "source": "cyan_wool.png",
+      "bytes": 338
+    },
+    "WOOL_BROWN": {
+      "file": "wool_brown.png",
+      "source": "brown_wool.png",
+      "bytes": 321
+    },
+    "CACTUS": {
+      "file": "cactus.png",
+      "source": "cactus_side.png",
+      "bytes": 566
+    },
+    "DEAD_BUSH": {
+      "file": "dead_bush.png",
+      "source": "dead_bush.png",
+      "bytes": 251
+    },
+    "POPPY": {
+      "file": "poppy.png",
+      "source": "poppy.png",
+      "bytes": 298
+    },
+    "DANDELION": {
+      "file": "dandelion.png",
+      "source": "dandelion.png",
+      "bytes": 341
+    },
+    "TALL_GRASS": {
+      "file": "tall_grass.png",
+      "source": "short_grass.png",
+      "bytes": 463
+    },
+    "TORCH": {
+      "file": "torch.png",
+      "source": "torch.png",
+      "bytes": 524
+    },
+    "LANTERN": {
+      "file": "lantern.png",
+      "source": "lantern.png",
+      "bytes": 650
+    }
+  }
+}
